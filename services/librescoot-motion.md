@@ -61,7 +61,7 @@ motion-service unbinds the kernel driver at startup and drives all three over `/
 ### Subscribed Hashes (HashWatcher with 50 ms debounce + StartWithSync)
 
 - `alarm` — field `status`. Drives chip profile derivation.
-- `power-manager` — field `state`. Hibernation-imminent states route armed → armed-hibernation profile.
+- `power-manager` — field `state`. Hibernation states, including `hibernating-for-imminent` and `hibernating-for`, select the armed-hibernation profile when the alarm is armed.
 - `vehicle`, field `state`: sets the telemetry poll rate on both pollers (5 Hz in `parked` / `ready-to-drive`, 1 Hz otherwise).
 
 ### Pub/Sub Channels

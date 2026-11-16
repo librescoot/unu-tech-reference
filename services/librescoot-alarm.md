@@ -75,7 +75,7 @@ after the fact why a parked scooter sounded its horn.
 
 ### Hash: `power-manager`
 
-**Fields read:** `state`. Hibernation-imminent transitions trigger the synchronous `prepare-hibernation` Call.
+**Fields read:** `state`. Hibernation-imminent transitions, including `hibernating-for-imminent`, trigger the synchronous `prepare-hibernation` Call.
 
 **Subscribed channels:** `power-manager`
 
@@ -102,7 +102,7 @@ after the fact why a parked scooter sounded its horn.
 
 ### RPC Calls (synchronous, via redis-ipc CallMethod)
 
-- **`motion:rpc/prepare-hibernation`** — called when `power-manager.state` flips to `hibernating-imminent` while in `StateArmed`, OR on entry to `StateArmed` if `hibernationImminent` is already true. Blocks until motion-service confirms the chip is in `armed-hibernation` profile. ~180 ms round-trip. On failure: alarm-service holds the suspend inhibitor and pm-service stays blocked rather than hibernating with an unverified chip profile.
+- **`motion:rpc/prepare-hibernation`** — called when `power-manager.state` enters a hibernation-imminent state while armed, or on entry to armed when hibernation is already imminent. The alarm-service holds its suspend inhibitor while motion-service confirms the `armed-hibernation` profile, then releases it. On failure, it retains the inhibitor rather than allowing hibernation with an unverified profile.
 
 ### Lists Consumed (BRPOP)
 
