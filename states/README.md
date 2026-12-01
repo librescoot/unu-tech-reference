@@ -39,50 +39,59 @@ The wire value 6 is dedicated so the firmware picks `POWER_MODE_ACTIVE` (parked-
 
 ```mermaid
 stateDiagram-v2
-    [*] --> stand-by: FSM initial state (saved state restored over it)
+    state "stand-by" as stand_by
+    state "shutting-down" as shutting_down
+    state "ready-to-drive" as ready_to_drive
+    state "waiting-seatbox" as waiting_seatbox
+    state "waiting-hibernation" as waiting_hibernation
+    state "hop-on" as hop_on
+    state "hop-on-learning" as hop_on_learning
+    state "waiting-hibernation-seatbox" as waiting_hibernation_seatbox
+    state "waiting-hibernation-confirm" as waiting_hibernation_confirm
+    [*] --> stand_by: FSM initial state (saved state restored over it)
 
-    stand-by --> parked: keycard auth / unlock request
-    stand-by --> shutting-down: DBC update complete
+    stand_by --> parked: keycard auth / unlock request
+    stand_by --> shutting_down: DBC update complete
 
-    ready-to-drive --> parked: kickstand down (after 1s timer)
-    ready-to-drive --> ready-to-drive: conditions still met
+    ready_to_drive --> parked: kickstand down (after 1s timer)
+    ready_to_drive --> ready_to_drive: conditions still met
 
-    parked --> ready-to-drive: kickstand up + all conditions met
-    parked --> waiting-seatbox: keycard auth (when not activating)
-    parked --> shutting-down: lock request
-    parked --> shutting-down: lock-hibernate request
-    parked --> waiting-hibernation: hibernation timer (manual)
+    parked --> ready_to_drive: kickstand up + all conditions met
+    parked --> waiting_seatbox: keycard auth (when not activating)
+    parked --> shutting_down: lock request
+    parked --> shutting_down: lock-hibernate request
+    parked --> waiting_hibernation: hibernation timer (manual)
 
-    parked --> hop-on: scooter:hop-on engage
-    parked --> hop-on-learning: scooter:hop-on engage-learning
-    hop-on --> parked: scooter:hop-on release / unlock request
-    hop-on-learning --> parked: scooter:hop-on release / unlock request
-    hop-on --> shutting-down: lock / keycard / auto-standby
-    hop-on-learning --> shutting-down: lock / keycard / auto-standby
+    parked --> hop_on: scooter:hop-on engage
+    parked --> hop_on_learning: scooter:hop-on engage-learning
+    hop_on --> parked: scooter:hop-on release / unlock request
+    hop_on_learning --> parked: scooter:hop-on release / unlock request
+    hop_on --> shutting_down: lock / keycard / auto-standby
+    hop_on_learning --> shutting_down: lock / keycard / auto-standby
 
-    waiting-seatbox --> shutting-down: seatbox closed / keycard auth / lock request / timeout (30s)
-    waiting-seatbox --> parked: unlock request
-    waiting-seatbox --> stand-by: force-lock request
+    waiting_seatbox --> shutting_down: seatbox closed / keycard auth / lock request / timeout (30s)
+    waiting_seatbox --> parked: unlock request
+    waiting_seatbox --> stand_by: force-lock request
 
-    shutting-down --> stand-by: timeout (~5s)
+    shutting_down --> stand_by: timeout (~5s)
 
     %% updating has no FSM transitions in this release: the state is declared
     %% but nothing enters or leaves it by event, it is only restored from a
     %% saved vehicle:state. The DBC update watchdog (15 min) clears the
     %% dbc-updating flag; it does not drive a state transition.
 
-    waiting-hibernation --> waiting-hibernation-seatbox: keycard tap (seatbox open)
-    waiting-hibernation --> waiting-hibernation-confirm: keycard tap (seatbox closed)
-    waiting-hibernation --> waiting-hibernation-confirm: brakes still held (15s force timer)
-    waiting-hibernation --> parked: timeout (30s) / unlock / seatbox button / kickstand raised (not ready)
-    waiting-hibernation --> ready-to-drive: kickstand raised (dashboard ready + handlebar unlocked)
+    waiting_hibernation --> waiting_hibernation_seatbox: keycard tap (seatbox open)
+    waiting_hibernation --> waiting_hibernation_confirm: keycard tap (seatbox closed)
+    waiting_hibernation --> waiting_hibernation_confirm: brakes still held (15s force timer)
+    waiting_hibernation --> parked: timeout (30s) / unlock / seatbox button / kickstand raised (not ready)
+    waiting_hibernation --> ready_to_drive: kickstand raised (dashboard ready + handlebar unlocked)
 
     %% waiting-hibernation-advanced is never published in this release
 
-    waiting-hibernation-seatbox --> waiting-hibernation-confirm: seatbox closed
-    waiting-hibernation-seatbox --> parked: seatbox button
+    waiting_hibernation_seatbox --> waiting_hibernation_confirm: seatbox closed
+    waiting_hibernation_seatbox --> parked: seatbox button
 
-    waiting-hibernation-confirm --> shutting-down: timeout (3s, then hibernate)
+    waiting_hibernation_confirm --> shutting_down: timeout (3s, then hibernate)
 ```
 
 ### Key Transition Conditions
@@ -135,18 +144,21 @@ The "-imminent" suffix indicates that a power state change is about to occur but
 
 ```mermaid
 stateDiagram-v2
+    state "suspending-imminent" as suspending_imminent
+    state "hibernating-imminent" as hibernating_imminent
+    state "reboot-imminent" as reboot_imminent
     [*] --> booting
     booting --> running: boot complete (~5s)
-    running --> suspending-imminent: suspend request
-    suspending-imminent --> suspending: pre-suspend delay (~60s)
-    suspending-imminent --> running: abort suspend
-    suspending --> hibernating-imminent: low battery / hibernate request
+    running --> suspending_imminent: suspend request
+    suspending_imminent --> suspending: pre-suspend delay (~60s)
+    suspending_imminent --> running: abort suspend
+    suspending --> hibernating_imminent: low battery / hibernate request
     suspending --> running: wakeup
-    hibernating-imminent --> hibernating: iMX6 power down (~20s)
-    hibernating-imminent --> running: abort hibernation
+    hibernating_imminent --> hibernating: iMX6 power down (~20s)
+    hibernating_imminent --> running: abort hibernation
     hibernating --> booting: wakeup (brakes/BLE)
-    running --> reboot-imminent: reboot request
-    reboot-imminent --> reboot: pre-reboot delay
+    running --> reboot_imminent: reboot request
+    reboot_imminent --> reboot: pre-reboot delay
     reboot --> booting: system restart
 ```
 
