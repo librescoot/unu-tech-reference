@@ -3723,6 +3723,8 @@ will not find it on 1.2 or later.</p>
 frame, in Unix milliseconds. ECU-service writes it and publishes <code>updated-at</code>
 on <code>engine-ecu</code> at most once per second while such frames arrive. It is not
 refreshed by a timer during silence or by unrelated status frames.
+After an ECU-service restart, <code>updated-at</code> and the motion fields are absent
+until the first motion status frame arrives; absent means unknown.
 Battery-service reads this field with <code>rpm</code>, <code>raw-speed</code> and <code>throttle</code> when
 it considers adding a supply. See the
 <a href="../services/librescoot-battery/#experimental-dual-pack-admission">battery admission gates</a>.</p>
@@ -4203,8 +4205,8 @@ by bluetooth-service. Also published on the <code>scooter</code> channel.</p>
 <tr>
 <td><who> <why> <what></td>
 <td>string</td>
-<td>Service inhibitor</td>
-<td>"block" or "delay"</td>
+<td>Service inhibitor type: "block", "delay", "suspend-only" or "block-except-last-ditch"</td>
+<td>"block"</td>
 </tr>
 </tbody>
 </table>

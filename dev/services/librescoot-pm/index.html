@@ -2884,7 +2884,8 @@
 <p><strong>Fields written/read:</strong></p>
 <ul>
 <li><code>&lt;inhibit-id&gt;</code> — JSON data with inhibit request details</li>
-<li>Format: <code>{"id": "...", "who": "...", "what": "...", "why": "...", "type": "block|delay|suspend-only", "duration": &lt;unix_ns&gt;, "created": &lt;unix_ns&gt;}</code></li>
+<li>Format: <code>{"id": "...", "who": "...", "what": "...", "why": "...", "type": "block|delay|suspend-only|block-except-last-ditch", "duration": &lt;unix_ns&gt;, "created": &lt;unix_ns&gt;}</code></li>
+<li>An owner may rewrite its entry under the same ID to change the reason or type; pm-service applies the new value on the next channel notification.</li>
 </ul>
 <p>Used for programmatic inhibitor management (downloading, installing, etc.)</p>
 <p>pm-service subscribes to the <code>power:inhibits</code> channel and syncs entries into its inhibitor manager as manual inhibitors, so <code>update-service</code> power inhibits (e.g. during DBC boot partition writes) actually block suspend/hibernate/poweroff.</p>
@@ -3142,7 +3143,8 @@
 <ul>
 <li>Stored in <code>power:inhibits</code> hash as JSON</li>
 <li>Synced into the inhibitor manager on startup and on channel notifications</li>
-<li>Three types: <code>block</code> (blocks everything), <code>delay</code> (short delay), <code>suspend-only</code> (blocks suspend but not hibernate/poweroff/reboot)</li>
+<li>Four types: <code>block</code> (blocks everything), <code>delay</code> (short delay), <code>suspend-only</code> (blocks suspend but not hibernate/poweroff/reboot), <code>block-except-last-ditch</code> (blocks everything except automatic <a href="#last-ditch-hibernate">last-ditch hibernation</a>)</li>
+<li>An unknown type is treated as <code>block</code></li>
 </ul>
 <p><strong>Example socket inhibitor connection:</strong>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Connect and hold connection to block suspend</span>
@@ -3197,11 +3199,14 @@
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>EnterIssuingLowPower        Waits for wake-timer-ack-seconds=&lt;N&gt; on power-manager,
 </span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>                            up to pm.wake-timer-ack-timeout (default 10 s).
 </span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>        │
-</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>        ├─ on ACK → logind PowerOff
-</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>        └─ on timeout → emit EvPowerRun, abort
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>        ├─ on ACK → reread vehicle[state] from Redis
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>        │     ├─ stand-by → logind PowerOff
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>        │     └─ otherwise → cancel request, disarm wake timer, emit EvPowerRun
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>        └─ on timeout → emit EvPowerRun, abort
 </span></code></pre></div>
 <p>bluetooth-service is the bridge: it watches <code>power-manager:wake-timer-seconds</code>, forwards the value to the nRF52 over UART (subtype 0x0805 under 0x0800), and writes the echo as <code>wake-timer-ack-seconds</code>, alongside <code>wake-timer-armed</code> telemetry. PM, vehicle-service's correlated preparation handler, and this bridge must be deployed together.</p>
 <p>The system never powers off without a confirmed wake source. If bluetooth-service is down or the nRF52 fails to ACK, the hibernation is aborted and the FSM returns to <code>running</code>.</p>
+<p>The FSM goroutine is blocked during the ACK wait, so a vehicle state change in that window, such as a rider unlocking, is still queued when the ACK arrives. The live <code>vehicle[state]</code> read immediately before the systemd call covers this. It applies to every poweroff and reboot target, not only <code>hibernate-for</code>: poweroff requires <code>stand-by</code>, reboot <code>stand-by</code> or <code>shutting-down</code>. A failed read also aborts.</p>
 <h4 id="time-sync-gate">Time-sync gate<a class="headerlink" href="#time-sync-gate" title="Permanent link">&para;</a></h4>
 <p>The scheduler waits for a usable time reference after PM starts. PM checks immediately, then every five seconds:</p>
 <ul>
@@ -3229,6 +3234,7 @@
 </ul>
 <p>Aux uses a Schmitt trigger to avoid thrash near the threshold: it latches low when voltage drops below <code>lastDitchHibernateAuxEnterMv</code> (11500 mV) and releases only once it rises back above <code>lastDitchHibernateAuxExitMv</code> (11700 mV). A reading of <code>-1</code> (unparseable / no reading yet) means "unknown" and suppresses its sub-condition; CBB and aux both default to unknown until first synced, and the two slot-present flags default to <code>true</code> so a missing first sync cannot fire the trigger.</p>
 <p>When the condition holds and the vehicle is in <code>stand-by</code>, a watcher enqueues <code>EvLastDitchCheck</code> carrying a plain <code>hibernate</code> target, so the regular priority guard and power-command path apply. The FSM can also route a wake-from-suspend straight into hibernate when the condition holds (for example the CBB drained during suspend-to-RAM). When the trigger fires, pm-service logs which reserve ran low with a <code>Last-ditch hibernate: no main battery, &lt;reserve&gt;</code> line, where <code>&lt;reserve&gt;</code> is <code>CBB=NN%</code>, <code>aux=NNNN mV</code>, or both.</p>
+<p><strong>Inhibitors:</strong> last-ditch hibernation honors <code>block</code> inhibitors, including update-service's holds around flash writes, and connection-based socket inhibitors. It does not wait for <code>block-except-last-ditch</code> holds such as alarm-service's motion preparation hold, or for <code>suspend-only</code> holds.</p>
 <p><strong>Post-boot grace window:</strong> the trigger is suppressed for the first <code>lastDitchHibernateBootGrace</code> (5 minutes) after pm-service starts. After waking from a last-ditch hibernation, Redis still holds the pre-hibernate battery state (slots absent, CBB low) until battery-service re-detects the pack, so firing on the seeded values would power the scooter straight back off before a freshly inserted battery is recognized. During the grace, a met condition is logged once with <code>Last-ditch hibernate condition met within boot grace; deferring up to &lt;remaining&gt;</code>. A timer re-evaluates the condition once the grace expires (so a genuinely battery-less scooter still hibernates, just not within the first 5 minutes), even if no further battery/CBB/aux update arrives in the meantime.</p>
 <h3 id="wakeup-from-suspend">Wakeup from Suspend<a class="headerlink" href="#wakeup-from-suspend" title="Permanent link">&para;</a></h3>
 <ol>

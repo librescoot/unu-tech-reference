@@ -2948,7 +2948,7 @@ marks a new lifecycle for one component.</p>
 |------|--------|---------|
 | <code>alarm</code> | <code>status</code> ("disabled", "disarmed", "armed", "level-1-triggered", "level-2-triggered"), <code>alarm-active</code>, <code>trigger:source</code>, <code>trigger:timestamp</code> | <code>alarm</code> |
 | <code>settings</code> | <code>alarm.enabled</code>, <code>alarm.honk</code>, <code>alarm.duration</code>, <code>alarm.seatbox-trigger</code>, <code>alarm.hairtrigger</code>, <code>alarm.hairtrigger-duration</code>, <code>alarm.l1-cooldown</code> | <code>settings</code> |
-| <code>power:inhibits</code> | <code>alarm-active</code> (block) | <code>power:inhibits</code> |</p>
+| <code>power:inhibits</code> | <code>alarm-active</code> (block; block-except-last-ditch while preparing motion-service for hibernation) | <code>power:inhibits</code> |</p>
 <p><strong>Produces queues (LPUSH):</strong></p>
 <ul>
 <li><code>scooter:horn</code> → "on", "off"</li>
@@ -3482,7 +3482,13 @@ alone; the destination and value are entirely rule configuration.</p>
 <td><code>alarm-active</code></td>
 <td>block</td>
 <td>alarm-service</td>
-<td>an alarm is sounding</td>
+<td>arming, an alarm episode, or authorized seatbox access</td>
+</tr>
+<tr>
+<td><code>alarm-active</code></td>
+<td>block-except-last-ditch</td>
+<td>alarm-service</td>
+<td>armed and hibernation imminent, until motion-service confirms the hibernation profile</td>
 </tr>
 <tr>
 <td><code>modem-active</code></td>
@@ -3526,7 +3532,8 @@ orphan a suspend inhibit that nothing ever clears:</p>
 </tbody>
 </table>
 <p>The <code>delay</code>-typed inhibits are advisory: pm-service's blocking check honours only
-<code>block</code> and <code>suspend-only</code>, and the duration carried in the JSON is not read. They
+<code>block</code>, <code>suspend-only</code> and <code>block-except-last-ditch</code>, and the duration carried in the
+JSON is not read. They
 appear in <code>power-manager:busy-services</code> for observability and have no effect on power
 transitions.</p>
 <hr />

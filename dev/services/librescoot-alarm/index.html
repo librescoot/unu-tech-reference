@@ -2582,7 +2582,7 @@ after the fact why a parked scooter sounded its horn.</p>
 </ul>
 <h3 id="rpc-calls-synchronous-via-redis-ipc-callmethod">RPC Calls (synchronous, via redis-ipc CallMethod)<a class="headerlink" href="#rpc-calls-synchronous-via-redis-ipc-callmethod" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong><code>motion:rpc/prepare-hibernation</code></strong> — called when <code>power-manager.state</code> enters a hibernation-imminent state while armed, or on entry to armed when hibernation is already imminent. The alarm-service holds its suspend inhibitor while motion-service confirms the <code>armed-hibernation</code> profile, then releases it. On failure, it retains the inhibitor rather than allowing hibernation with an unverified profile.</li>
+<li><strong><code>motion:rpc/prepare-hibernation</code></strong> — called when <code>power-manager.state</code> enters a hibernation-imminent state while armed, or on entry to armed when hibernation is already imminent. The alarm-service holds a <code>block-except-last-ditch</code> inhibitor while motion-service confirms the <code>armed-hibernation</code> profile, then releases it. On failure, it keeps the inhibitor and retries with backoff; see <a href="#hibernation-handshake">Hibernation Handshake</a>.</li>
 </ul>
 <h3 id="lists-consumed-brpop">Lists Consumed (BRPOP)<a class="headerlink" href="#lists-consumed-brpop" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2763,9 +2763,11 @@ an authorized opening.</p>
 <li>FSM dispatches <code>confirmHibernationProfile(ctx)</code>.</li>
 <li><code>ipc.CallMethod(rpcClient, "motion:rpc", "prepare-hibernation", ...)</code> — synchronous, 1.5 s timeout.</li>
 <li>motion-service applies armed-hibernation profile to the chip; replies.</li>
-<li>On success: alarm-service logs "motion-service confirmed armed-hibernation profile". pm-service can now suspend; the chip is guaranteed to be in the right profile.</li>
-<li>On failure: alarm-service acquires its <code>power:inhibits</code> block inhibitor and <strong>holds it</strong> — pm-service stays blocked rather than hibernating with an unverified chip profile.</li>
+<li>On success: alarm-service logs "motion-service confirmed armed-hibernation profile" and releases its inhibitor. pm-service can now hibernate; the chip is guaranteed to be in the right profile.</li>
+<li>On failure: alarm-service keeps its <code>alarm-active</code> inhibitor, typed <code>block-except-last-ditch</code>, so ordinary suspend and hibernation stay blocked rather than proceeding with an unverified chip profile. A generation-fenced timer retries the call after 1 s, doubling up to 30 s, while hibernation stays imminent and the alarm armed.</li>
+<li>The retries stop, and the hold is released, when the call succeeds or <code>power-manager.state</code> leaves the hibernation states. Leaving <code>armed</code> also stops them; the next state's entry handler then owns the inhibitor.</li>
 </ol>
+<p>pm-service's automatic last-ditch hibernation does not wait for this hold. A failing handshake therefore cannot keep the MDB awake until the 12V auxiliary battery is flat. motion-service still selects the armed-hibernation profile reactively from <code>power-manager.state</code> in that case; only the synchronous confirmation is skipped.</p>
 <p>This is the only synchronous call alarm-service makes. All other chip-config flows reactively through the <code>alarm</code> hash that motion-service watches.</p>
 <h2 id="wake-from-hibernation-detection">Wake-from-Hibernation Detection<a class="headerlink" href="#wake-from-hibernation-detection" title="Permanent link">&para;</a></h2>
 <p>When motion-service starts up after a hibernation wake AND finds <code>INT_STATUS_0</code> already latched, it publishes a one-shot <code>motion:interrupt {type: "wake-hibernation", ...}</code> AND writes <code>motion.wake-cause = &lt;unix-ms&gt;</code> to its hash. The hash field is durable across the startup-ordering race.</p>
@@ -2776,16 +2778,16 @@ an authorized opening.</p>
 <li>FSM init checks the flag at <code>InitCompleteEvent</code>: if alarm-enabled + standby + wakeFromHibernation, transitions directly to <code>StateTriggerLevel1Wait</code> (treats the wake-edge as the L1 trigger). Hair trigger is skipped on this entry — the wake-edge isn't a tampering event by itself.</li>
 </ol>
 <h2 id="suspend-inhibitor-management">Suspend Inhibitor Management<a class="headerlink" href="#suspend-inhibitor-management" title="Permanent link">&para;</a></h2>
-<p>A <code>block</code> inhibitor in pm-service's <code>power:inhibits</code> hash (id <code>alarm-active</code>, who <code>librescoot-alarm</code>, what <code>power-state-change</code>) keeps pm-service from suspending or hibernating the MDB while the alarm is delaying or triggered. pm-service's suspend gate reads its own registry (<code>power:inhibits</code> + the <code>/tmp/suspend_inhibitor</code> socket). The <code>who</code> is deliberately not <code>librescoot-modem</code>, so pm-service's <code>hasOnlyModemBlockingInhibitors</code> does not let it suspend through. alarm-service clears any stale <code>alarm-active</code> entry on startup so a crash mid-alarm can't wedge power management.</p>
+<p>An inhibitor in pm-service's <code>power:inhibits</code> hash (id <code>alarm-active</code>, who <code>librescoot-alarm</code>, what <code>power-state-change</code>) keeps pm-service from suspending or hibernating the MDB while the alarm is delaying or triggered. It is a <code>block</code> inhibitor in every state except the motion preparation hold, which uses <code>block-except-last-ditch</code>. pm-service's suspend gate reads its own registry (<code>power:inhibits</code> + the <code>/tmp/suspend_inhibitor</code> socket). The <code>who</code> is deliberately not <code>librescoot-modem</code>, so pm-service's <code>hasOnlyModemBlockingInhibitors</code> does not let it suspend through. alarm-service clears any stale <code>alarm-active</code> entry on startup so a crash mid-alarm can't wedge power management.</p>
 <p>Held in:</p>
 <ul>
 <li><strong>delay_armed</strong>: held during 5-s arming delay</li>
 <li><strong>trigger_level_1_wait / trigger_level_1</strong>: held during the escalation delay and quiet-time monitoring</li>
 <li><strong>trigger_level_2 / waiting_movement</strong>: held during full bursts and silent monitoring until quiet expiry</li>
 <li><strong>seatbox_access</strong>: held during authorized opening</li>
-<li><strong>prepare-hibernation failure</strong> (rare): held indefinitely until alarm-service is restarted or the chip-config issue is resolved</li>
+<li><strong>armed, hibernation imminent</strong>: held as <code>block-except-last-ditch</code> until motion-service confirms the armed-hibernation profile, retrying a failed call with backoff; released when hibernation is no longer imminent</li>
 </ul>
-<p><code>armed</code> state intentionally does NOT hold the inhibitor — that's the state where hibernation IS allowed.</p>
+<p><code>armed</code> otherwise does NOT hold the inhibitor: that is the state where suspend and hibernation ARE allowed.</p>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <h3 id="settings-via-redis">Settings via Redis<a class="headerlink" href="#settings-via-redis" title="Permanent link">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Enable alarm system</span>
