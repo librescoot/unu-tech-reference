@@ -1667,7 +1667,7 @@ Code defaults (applied when a key is absent):</p>
 <tr>
 <td><code>uplink.keepalive_interval</code></td>
 <td><code>5m</code></td>
-<td>Client keepalive cadence</td>
+<td>Client keepalive and WebSocket ping cadence; the connection is dropped after two intervals without any inbound frame</td>
 </tr>
 <tr>
 <td><code>uplink.reconnect_max_delay</code></td>
@@ -1687,7 +1687,7 @@ Code defaults (applied when a key is absent):</p>
 <tr>
 <td><code>environment</code></td>
 <td><code>production</code></td>
-<td><code>development</code> unlocks otherwise-restricted commands (notably <code>shell</code>)</td>
+<td>Reported as <code>meta.environment</code>; does not gate commands</td>
 </tr>
 <tr>
 <td><code>service_name</code></td>
@@ -1707,7 +1707,7 @@ Code defaults (applied when a key is absent):</p>
 <tr>
 <td><code>telemetry.event_buffer_path</code></td>
 <td><code>/data/uplink-service/events.queue</code></td>
-<td>Line-oriented offline event buffer</td>
+<td>Line-oriented offline event buffer, newest 1000 events</td>
 </tr>
 <tr>
 <td><code>telemetry.event_max_retries</code></td>
@@ -1720,14 +1720,9 @@ Code defaults (applied when a key is absent):</p>
 <td>Offline snapshots kept before subsampling</td>
 </tr>
 <tr>
-<td><code>telemetry.buffer.max_retries</code> / <code>retry_interval</code></td>
-<td><code>5</code> / <code>1m</code></td>
-<td>Snapshot delivery retries</td>
-</tr>
-<tr>
 <td><code>telemetry.buffer.persist_path</code></td>
 <td><code>/data/uplink-service/telemetry-buffer.json</code></td>
-<td>Survives restarts</td>
+<td>Disk copy of the snapshot buffer (also kept in Redis key <code>uplink-service:telemetry-buffer</code>); survives restarts</td>
 </tr>
 <tr>
 <td><code>telemetry.intervals</code></td>
@@ -1766,12 +1761,19 @@ their detector and channels are not implemented yet.</p>
 <code>meta.identifier</code>, an MDB board serial, and modem fields. Vehicle states
 <code>hop-on</code> and <code>hop-on-learning</code> are reported as <code>stand-by</code> and <code>parked</code>
 (the cloud protocol does not know the hop-on family). While disconnected,
-changes accumulate in the persistent offline buffer and drain after
-reconnect; the telemetry baseline resets on disconnect so the next connection
-starts with a fresh full snapshot.</p>
+interval and change-triggered flushes store full snapshots in the persistent
+offline buffer, as does a full snapshot whose send fails; the buffer drains
+as one <code>telemetry_batch</code> after reconnect and every <code>transmit_period</code>. It is
+written to Redis and <code>persist_path</code> (temporary file, fsync, rename) at most
+every 30 s and on shutdown, so a power cut can lose up to the last 30 s of
+offline snapshots. The telemetry baseline resets on disconnect so the next
+connection starts with a fresh full snapshot.</p>
 <h2 id="events">Events<a class="headerlink" href="#events" title="Permanent link">&para;</a></h2>
 <p>Events are sent when connected and buffered to the line-oriented event file
-otherwise, with exponential retries up to <code>event_max_retries</code>. Emitted types:</p>
+otherwise. Buffered events are replayed with the timestamp at which they
+occurred; a failed send increments the event's retry count, and events that
+reach <code>event_max_retries</code> are discarded. The queue keeps the newest 1000
+events. Emitted types:</p>
 <p><code>battery_critical</code>, <code>cb_battery_critical</code>, <code>power_state_change</code>, <code>nrf_reset</code>,
 <code>connectivity_lost</code>/<code>connectivity_regained</code>, <code>lock_state_change</code>
 (handlebar/seatbox), <code>gps_fix_lost</code>/<code>gps_fix_regained</code>,
@@ -1802,7 +1804,7 @@ and a <code>success</code>/<code>failed</code> status. Redis-side mappings:</p>
 </tr>
 <tr>
 <td><code>honk</code></td>
-<td><code>scooter:horn</code>: <code>on</code>, then <code>off</code> after <code>duration</code> ms</td>
+<td><code>scooter:horn</code>: <code>on</code>, then <code>off</code> after <code>duration</code> ms (1 to 10000)</td>
 </tr>
 <tr>
 <td><code>blinker_left/right/both/off</code></td>
@@ -1822,7 +1824,7 @@ and a <code>success</code>/<code>failed</code> status. Redis-side mappings:</p>
 </tr>
 <tr>
 <td><code>trip_reset</code></td>
-<td><code>scooter:trip</code>: JSON <code>counter.reset</code> with <code>source</code> <code>uplink</code> and a ≤60 s deadline (trip-service rejects stale deadlines)</td>
+<td><code>scooter:trip</code>: JSON <code>counter.reset</code> with <code>source</code> <code>uplink</code> and a 30 s deadline (trip-service rejects deadlines more than 60 s ahead or already past)</td>
 </tr>
 <tr>
 <td><code>update_check</code></td>
@@ -1837,14 +1839,16 @@ service's own YAML), <code>keycards:*</code> (list/add/delete/master key over
 <code>scooter:keycard</code>, serialized to one request in flight with results
 correlated via <code>keycard[command-result]</code> and a 5 s timeout), <code>redis</code> (raw
 Redis commands; disabled by the example config), <code>restart</code> (SIGTERM so
-systemd respawns the unit), <code>get_state</code>, <code>ping</code>, and <code>shell</code> (development
-environment only).</p>
+systemd respawns the unit), <code>get_state</code>, and <code>ping</code>.</p>
 <h2 id="connection-lifecycle">Connection lifecycle<a class="headerlink" href="#connection-lifecycle" title="Permanent link">&para;</a></h2>
 <ol>
 <li><code>auth</code> with <code>identifier</code>, <code>token</code>, client version, and <code>protocol_version</code>
-   <code>0</code>; the server answers <code>auth_response</code>.</li>
+   <code>0</code>; the server must answer <code>auth_response</code> within 30 s.</li>
 <li>Reconnects retry after 1 s, doubling up to <code>reconnect_max_delay</code>; a
-   successful connection resets the delay. Keepalives run in both directions.</li>
+   successful connection resets the delay. Keepalives run in both directions;
+   each client keepalive is accompanied by a WebSocket ping, and the client
+   reconnects when no frame (including a pong) arrives for twice
+   <code>keepalive_interval</code>.</li>
 <li>On every connection-state change the service writes
    <code>remote-access[uplink-service]</code> synchronously and mirrors the legacy
    <code>internet[unu-cloud]</code> field; startup and shutdown write <code>disconnected</code>.
