@@ -5199,7 +5199,7 @@ never changes the counter.</p>
 <tr>
 <td>scooter.open-seatbox-on-unlock</td>
 <td>"true"/"false"</td>
-<td>Open the seatbox whenever an unlock lands: an <code>unlock</code> request (app, cloud, or CLI), a keycard tap in stand-by or hop-on, or a hop-on release. There is no close command, so the lid has to be pushed shut, and an open seatbox makes a lock request wait in <code>waiting-seatbox</code> first</td>
+<td>Open the seatbox whenever an unlock lands: an <code>unlock</code> request (app, cloud, or CLI), a keycard tap in stand-by or hop-on, or a hop-on release. An unlock from <code>parked</code> into <code>ready-to-drive</code> does not open it. There is no close command, so the lid has to be pushed shut, and an open seatbox makes a lock request wait in <code>waiting-seatbox</code> first</td>
 <td>"false"</td>
 </tr>
 <tr>

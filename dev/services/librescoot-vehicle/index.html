@@ -3170,7 +3170,8 @@ transition behaves exactly as before.</p>
 path: an <code>unlock</code> request from the app, cloud, or CLI, a keycard tap in
 <code>stand-by</code> or <code>hop-on</code>, and a hop-on combo release. It does not fire for a
 keycard tap that locks, for raising the kickstand, or for any other way the
-machine enters <code>parked</code>.</p>
+machine enters <code>parked</code>. An <code>unlock</code> request while already <code>parked</code> that takes
+the scooter into <code>ready-to-drive</code> leaves the seatbox shut.</p>
 <p>There is no close command. The lid has to be pushed shut by hand, and while it
 is open a <code>lock</code> request waits in <code>waiting-seatbox</code> for its 30 s timeout before
 shutting down. This setting has no dashboard UI; set it with
