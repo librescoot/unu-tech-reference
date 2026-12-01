@@ -100,6 +100,8 @@ The `updated-at` field records the kernel receive time of a valid motion status
 frame, in Unix milliseconds. ECU-service writes it and publishes `updated-at`
 on `engine-ecu` at most once per second while such frames arrive. It is not
 refreshed by a timer during silence or by unrelated status frames.
+After an ECU-service restart, `updated-at` and the motion fields are absent
+until the first motion status frame arrives; absent means unknown.
 Battery-service reads this field with `rpm`, `raw-speed` and `throttle` when
 it considers adding a supply. See the
 [battery admission gates](../services/librescoot-battery.md#experimental-dual-pack-admission).

@@ -90,6 +90,11 @@ is the kernel receive time, not the time of the Redis write. It remains
 unchanged during CAN silence and is not advanced by unrelated status frames.
 Consumers must check its age and handle missing or future timestamps.
 
+At startup the service deletes `updated-at` and the motion status fields
+(`motor:voltage`, `motor:current`, `rpm`, `speed`, `raw-speed`,
+`corrected-speed`, `throttle`, `brake`, `power`). They stay absent until the
+first motion status frame is decoded. An absent field means unknown, not zero.
+
 ### Hash: `settings`
 
 **Fields read:**
