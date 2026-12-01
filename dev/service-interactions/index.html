@@ -3461,10 +3461,16 @@ alone; the destination and value are entirely rule configuration.</p>
 <td>an OTA transfer is in flight, both components</td>
 </tr>
 <tr>
-<td><code>download:{component}</code>, <code>preparing:{component}</code>, <code>install:{component}</code></td>
-<td>delay</td>
+<td><code>install:{component}</code></td>
+<td>block</td>
 <td>update-service</td>
-<td>the corresponding update phase (advisory only, see below)</td>
+<td>a <code>mender-update</code> rootfs write, both components</td>
+</tr>
+<tr>
+<td><code>install:{component}-boot</code></td>
+<td>block</td>
+<td>update-service</td>
+<td>a boot-region write</td>
 </tr>
 <tr>
 <td><code>dbc-update</code></td>
@@ -3531,11 +3537,11 @@ orphan a suspend inhibit that nothing ever clears:</p>
 </tr>
 </tbody>
 </table>
-<p>The <code>delay</code>-typed inhibits are advisory: pm-service's blocking check honours only
-<code>block</code>, <code>suspend-only</code> and <code>block-except-last-ditch</code>, and the duration carried in the
-JSON is not read. They
-appear in <code>power-manager:busy-services</code> for observability and have no effect on power
-transitions.</p>
+<p>pm-service's blocking check honours only <code>block</code>, <code>suspend-only</code> and
+<code>block-except-last-ditch</code>; a <code>delay</code> inhibit and the duration carried in the JSON have no
+effect on power transitions. update-service therefore holds no inhibit for its download,
+preparing and install phases beyond <code>download-transfer</code>, and blocks only for the flash
+writes themselves.</p>
 <hr />
 <h2 id="identified-gaps-and-issues">Identified Gaps and Issues<a class="headerlink" href="#identified-gaps-and-issues" title="Permanent link">&para;</a></h2>
 <h3 id="gap-1-ecu-service-published-to-wrong-channel-names-resolved">GAP-1: ecu-service published to wrong channel names (Resolved)<a class="headerlink" href="#gap-1-ecu-service-published-to-wrong-channel-names-resolved" title="Permanent link">&para;</a></h3>

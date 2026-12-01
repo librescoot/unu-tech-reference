@@ -1442,6 +1442,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#free-space-for-delta-assembly" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Free space for delta assembly
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#staged-updates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2013,6 +2024,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#free-space-for-delta-assembly" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Free space for delta assembly
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#staged-updates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2430,8 +2452,10 @@ mismatches, and read-only restoration errors fail the operation without requesti
 a reboot. Cancellation before writing aborts; an already-started write completes
 sync/readback/cleanup instead of deliberately stopping halfway.</p>
 <p>Local boot maintenance waits while a rootfs update is pending. When the optional commit gate verifies and commits the rootfs, it automatically checks and applies the local boot assets. Waiting for the commit is not a boot-update failure; a failed commit or rollback does not start boot maintenance.</p>
-<p>Boot installation requires settled Mender state and holds the update-operation
-lock through its deferred reboot waiter so it cannot interrupt a rootfs install.
+<p>Boot installation requires settled Mender state. On the DBC it holds the
+update-operation lock through its deferred reboot waiter so the reboot cannot
+interrupt a rootfs install; the MDB reboot waiter takes that lock itself only to
+queue the reboot.
 It acquires <code>power:inhibits[install:{component}-boot]</code> as a non-expiring <code>block</code>
 for <code>power-state-change</code>. Before writing, it waits for pm-service's processed
 acknowledgement in <code>power-manager:busy-services</code>, using the field
@@ -2707,6 +2731,10 @@ the dashboard on.</p>
 <td>Applying a locally delivered delta failed</td>
 </tr>
 <tr>
+<td><code>insufficient-space</code></td>
+<td>A locally delivered or staged delta chain needs more free space under <code>/data/ota/tmp</code> than is available. Checked before the base is unpacked</td>
+</tr>
+<tr>
 <td><code>delta-base-mismatch</code></td>
 <td>A delta was built for a base image other than the staged one it was applied against</td>
 </tr>
@@ -2741,6 +2769,15 @@ Stable and custom Nightly releases do not produce <code>.hdelta</code> assets.
 The delta metadata identifies the patch algorithm; an unknown algorithm fails
 rather than being interpreted as xdelta. Both formats use the same base and
 reconstructed payload checksum checks and the same full-update fallback.</p>
+<h4 id="free-space-for-delta-assembly">Free space for delta assembly<a class="headerlink" href="#free-space-for-delta-assembly" title="Permanent link">&para;</a></h4>
+<p>Before unpacking the base, the applier compares the chain's peak disk use with
+the free space under <code>/data/ota/tmp</code>. The peak is the largest of two decompressed
+payloads plus the largest delta, one payload plus the base artifact, and two
+copies of the base artifact, using the largest decompressed rootfs size recorded
+in the delta metadata. A chain that does not fit is refused at once: a local or
+staged apply reports <code>insufficient-space</code>, and a downloaded chain falls back to
+the full image with a <code>delta-failed</code> reason naming the needed and free space. A
+delta whose metadata records no decompressed size skips the check.</p>
 <h4 id="staged-updates">Staged updates<a class="headerlink" href="#staged-updates" title="Permanent link">&para;</a></h4>
 <p><code>apply-staged-updates</code> installs whatever update files are present in the
 component's download directory (default <code>/data/ota/&lt;component&gt;</code>). A <code>.mender</code>
@@ -2871,7 +2908,12 @@ stable checks continue to reject downgrades.</p>
 <li><code>scooter:governor</code> → <code>ondemand</code> — requested at download start (full and delta paths) so pm-service switches the CPU out of powersave</li>
 </ul>
 <h3 id="hash-powerinhibits-written-via-inhibitor-client">Hash: <code>power:inhibits</code> (written via inhibitor client)<a class="headerlink" href="#hash-powerinhibits-written-via-inhibitor-client" title="Permanent link">&para;</a></h3>
-<p>Written during download/install to prevent suspend/hibernate. See <a href="../librescoot-pm/">pm-service docs</a> for inhibitor details.</p>
+<ul>
+<li><code>download-transfer:{component}</code> (<code>suspend-only</code>) while a transfer or delta assembly runs, when <code>download-max-duration</code> is set</li>
+<li><code>install:{component}</code> (<code>block</code>, no expiry) for the duration of every <code>mender-update</code> rootfs write, on both boards and from any source; startup removes one left by an unclean exit</li>
+<li><code>install:{component}-boot</code> (<code>block</code>, no expiry) around boot-region writes, described above</li>
+</ul>
+<p>See <a href="../librescoot-pm/">pm-service docs</a> for inhibitor details.</p>
 <h2 id="configuration-via-redis">Configuration via Redis<a class="headerlink" href="#configuration-via-redis" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Change update channel</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>redis-cli<span class="w"> </span>HSET<span class="w"> </span>settings<span class="w"> </span>updates.mdb.channel<span class="w"> </span>stable
@@ -2969,7 +3011,8 @@ before prompting the rider to confirm.</p>
 <p>Configured via <code>updates.{component}.method</code> in Redis settings. Default is <code>delta</code>.</p>
 <h2 id="reboot-behavior">Reboot Behavior<a class="headerlink" href="#reboot-behavior" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>MDB</strong>: waits until the vehicle is in <code>stand-by</code> for 3 minutes on periodic updates; manual updates skip that duration. Both rootfs and boot-update reboots additionally wait for the DBC rootfs and boot updates to reach a terminal outcome, <code>vehicle[dbc-updating]</code> false or absent, and <code>vehicle[dashboard:power]=off</code>. An absent lifecycle flag is the vehicle service's cold-start default, before any DBC update. The MDB remains available through DBC activation and confirmation, then rechecks vehicle state and standby duration before requesting <code>scooter:power reboot</code>. Missing vehicle state or dashboard power, unknown update statuses and read failures defer the request. UMS reboot ownership remains authoritative. See <a href="https://github.com/librescoot/update-service/tree/v0.17.4">update-service v0.17.4</a>.</li>
+<li><strong>MDB</strong>: waits until the vehicle is in <code>stand-by</code> for 3 minutes on periodic updates; manual updates skip that duration. Both rootfs and boot-update reboots additionally wait for the DBC rootfs and boot updates to reach a terminal outcome, <code>vehicle[dbc-updating]</code> false or absent, and <code>vehicle[dashboard:power]=off</code>. An absent lifecycle flag is the vehicle service's cold-start default, before any DBC update. The MDB remains available through DBC activation and confirmation, then rechecks vehicle state and standby duration before requesting <code>scooter:power reboot</code>. Missing vehicle state or dashboard power, unknown update statuses and read failures defer the request. UMS reboot ownership remains authoritative. See <a href="https://github.com/librescoot/update-service/tree/v0.17.4">update-service v0.17.4</a>.
+  The wait runs in the background after the install operation returns, without the transfer suspend hold, the update-operation lock or the heartbeat, so the MDB can suspend and other update commands are accepted meanwhile. It takes the operation lock only to queue the reboot, and defers while another update operation runs. One wait lasts at most two hours, enough for a DBC update still downloading when the MDB install finishes; an expired wait, or one skipped because UMS owns the reboot, leaves the update <code>pending-reboot</code> and starts again at the next <code>stand-by</code> entry. Stopping the service cancels it.</li>
 <li><strong>DBC</strong>: sets status to <code>pending-reboot</code> and reboots itself once the vehicle is in <code>stand-by</code>. The local activation reboot is gated on <code>stand-by</code> alone — never <code>ready-to-drive</code> or <code>parked</code>, where the rider is present — so activation waits out the rider; a pending artifact that never gets its stand-by reboot still applies on the next power cycle. When the dashboard powers off, the MDB clears only a DBC <code>downloading</code> or <code>preparing</code> status. <code>pending-reboot</code> is kept for the DBC's own recovery on the next power-on, and it does not block MDB orchestration of the DBC.</li>
 <li>With <code>--dry-run</code>: logs reboot intent only</li>
 </ul>
