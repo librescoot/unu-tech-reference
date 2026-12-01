@@ -10,13 +10,14 @@ Pages: dashboard with live vehicle, battery, connectivity, board and fault state
 
 ```
   -addr string          HTTP listen address (default "192.168.7.1:8090")
-  -wg-interface string  Also listen on this WireGuard interface (default wg0
-                        with the default -addr)
+  -wg-interface string  Also listen on this WireGuard interface when -token is
+                        set (default wg0 with the default -addr)
   -redis-addr string    Redis server address (default "localhost:6379")
   -data string          Data directory exposed in the file browser and used for
                         keycard, OTA and log-bundle paths (default "/data")
   -token string         Require this bearer token on every request and enable
-                        the shell (default: no auth, no shell)
+                        the shell and the WireGuard listener (default: no
+                        auth, no shell, usb0 only)
   -allow-host string    Comma-separated extra hostnames accepted in the Host
                         header
   -sunshine-url string  Sunshine instance for the Cloud page (default "https://sunshine.rescoot.org")
@@ -29,7 +30,7 @@ Pages: dashboard with live vehicle, battery, connectivity, board and fault state
 
 `librescoot-lsd.service`, MDB only, enabled by default. `After=valkey.service librescoot-netconfig.service`, `Requires=valkey.service`. The binary is `/usr/bin/lsd`.
 
-The primary address is the MDB's usb0 address, so its reachability follows the usb0 link: that listener is available while the dashboard is powered or the usb0 gate is held open (`system[usb0-gate]`, `scooter.usb0-policy`). While the address cannot be bound (usb0 down, UMS mode) the daemon retries every five seconds instead of exiting. With the default `-addr`, an independent listener also follows the IPv4 address of `wg0`; `-wg-interface` selects another WireGuard interface. Neither default listener binds to the mobile-network interface.
+The primary address is the MDB's usb0 address, so its reachability follows the usb0 link: that listener is available while the dashboard is powered or the usb0 gate is held open (`system[usb0-gate]`, `scooter.usb0-policy`). While the address cannot be bound (usb0 down, UMS mode) the daemon retries every five seconds instead of exiting. When `-token` is set, an independent listener also follows the IPv4 address of `wg0` (with the default `-addr`) or of the interface named by `-wg-interface`. Without a token there is no WireGuard listener. Neither listener binds to the mobile-network interface.
 
 ## Redis Operations
 
@@ -106,4 +107,4 @@ The DBC's update-service runs on the DBC with its own `/data`. A file uploaded f
 
 ## Security
 
-The daemon runs as root and has full control over the scooter. The browser shell is served only when `-token` is set, which puts every request on every listener behind the token; `-no-shell` disables it even then. The shipped unit sets no token, so the shell is off and the other pages work over usb0 without authentication. The default listeners bind to usb0 and an assigned `wg0` IPv4 address, not the mobile-network interface. Without `-token`, every WireGuard peer that can reach the port can control the scooter, including unlock; restrict access with `-token` or a firewall. The `Host` allowlist keeps a web page in a browser on either link from reaching lsd through DNS rebinding. There is no TLS; USB is point-to-point and WireGuard encrypts its traffic.
+The daemon runs as root and has full control over the scooter. The browser shell is served only when `-token` is set, which puts every request on every listener behind the token; `-no-shell` disables it even then. The shipped unit sets no token, so the shell is off and the other pages work over usb0 without authentication. Without `-token` lsd listens only on usb0. The WireGuard listener requires `-token`, since every peer on the tunnel could otherwise control the scooter, including unlock. Neither listener binds to the mobile-network interface. The `Host` allowlist keeps a web page in a browser on either link from reaching lsd through DNS rebinding. There is no TLS; USB is point-to-point and WireGuard encrypts its traffic.
