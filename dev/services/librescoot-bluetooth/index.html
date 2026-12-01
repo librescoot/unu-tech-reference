@@ -3056,7 +3056,7 @@ available independently of this opt-in.</p>
 <li><code>ltc-force-enable</code> - Force-enable LTC4020 aux charger (bypasses safety check)</li>
 <li><code>ltc-force-disable</code> - Force-disable LTC4020 aux charger</li>
 <li><code>ltc-status</code> - Query LTC4020 charger status</li>
-<li><code>firmware-update</code> - Trigger immediate nRF firmware update</li>
+<li><code>firmware-update</code> - Flash the newest matching <code>-bl-</code>/<code>-app-</code> zip pair in the firmware directory immediately, without comparing it to the running version, so it can also reflash or downgrade. Ignored while another nRF update is running.</li>
 <li><code>data-stream-sync</code> - Sync the nRF data stream (internal; not used by the phone app)</li>
 </ul>
 <h3 id="clearing-paired-phones">Clearing paired phones<a class="headerlink" href="#clearing-paired-phones" title="Permanent link">&para;</a></h3>
@@ -3212,7 +3212,7 @@ Messages are CBOR-encoded maps with structure:
 </ol>
 <h3 id="runtime-behavior">Runtime Behavior<a class="headerlink" href="#runtime-behavior" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>UART message processing:</strong> Continuous reception of USOCK frames with CBOR-encoded payloads from nRF52</li>
+<li><strong>UART message processing:</strong> Continuous reception of USOCK frames with CBOR-encoded payloads from nRF52. OTA and file-transfer frames are handled inline by the reader; all other frames are handled one at a time in arrival order. When 256 frames are waiting, further frames are dropped until the queue drains, with one log warning per burst. Extended commands run in arrival order on a separate worker so that slow commands do not delay state or link frames; when 32 commands are waiting, further commands are dropped without a response.</li>
 <li><strong>Battery updates:</strong> Writes CB battery and auxiliary battery data to Redis hashes</li>
 <li><strong>Vehicle state synchronization:</strong> Monitors Redis pub/sub channels and forwards state changes to nRF52</li>
 <li><strong>BLE events:</strong> Receives BLE characteristic writes from nRF52 as event strings and converts to Redis LPUSH commands</li>

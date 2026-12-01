@@ -4598,7 +4598,7 @@ all three writers in the shape scootui-qt's <code>MapMetadata</code> defines.</p
 <li><code>ltc-force-enable</code> / <code>ltc-force-disable</code> - Force the LTC4020 aux charger on/off (bypass safety gating)</li>
 <li><code>ltc-status</code> - Query the LTC4020 aux charger state</li>
 <li><code>data-stream-sync</code> - Re-push the current data-stream state to the nRF52</li>
-<li><code>firmware-update</code> - Trigger an nRF52 firmware update from <code>/usr/share/nrf-fw/</code></li>
+<li><code>firmware-update</code> - Flash the newest nRF52 zip pair from <code>/usr/share/nrf-fw/</code> without a version comparison (can reflash or downgrade); ignored while another nRF update runs</li>
 </ul>
 <h4 id="bluetooth-event-subscriptions">Bluetooth Event Subscriptions<a class="headerlink" href="#bluetooth-event-subscriptions" title="Permanent link">&para;</a></h4>
 <p>The Bluetooth service subscribes to several Redis channels and automatically updates the nRF52 module when values change:</p>
