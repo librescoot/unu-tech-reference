@@ -441,7 +441,8 @@ When enabled, an unlock that actually lands opens the seatbox with the same
 path: an `unlock` request from the app, cloud, or CLI, a keycard tap in
 `stand-by` or `hop-on`, and a hop-on combo release. It does not fire for a
 keycard tap that locks, for raising the kickstand, or for any other way the
-machine enters `parked`.
+machine enters `parked`. An `unlock` request while already `parked` that takes
+the scooter into `ready-to-drive` leaves the seatbox shut.
 
 There is no close command. The lid has to be pushed shut by hand, and while it
 is open a `lock` request waits in `waiting-seatbox` for its 30 s timeout before

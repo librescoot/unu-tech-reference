@@ -642,7 +642,7 @@ Librescoot adds persistent settings managed by the settings-service:
 | scooter.auto-standby-seconds | integer (sec) | Auto-lock timeout when parked (0=disabled) | "0" |
 | scooter.lock-on-bluetooth-disconnect-seconds | integer (sec) | Lock (enter stand-by) this many seconds after the connected phone's Bluetooth disconnects while parked (0=disabled; floored at 5 when set) | "0" |
 | scooter.brake-hibernation | "enabled"/"disabled" | Enable brake lever hibernation | "enabled" |
-| scooter.open-seatbox-on-unlock | "true"/"false" | Open the seatbox whenever an unlock lands: an `unlock` request (app, cloud, or CLI), a keycard tap in stand-by or hop-on, or a hop-on release. There is no close command, so the lid has to be pushed shut, and an open seatbox makes a lock request wait in `waiting-seatbox` first | "false" |
+| scooter.open-seatbox-on-unlock | "true"/"false" | Open the seatbox whenever an unlock lands: an `unlock` request (app, cloud, or CLI), a keycard tap in stand-by or hop-on, or a hop-on release. An unlock from `parked` into `ready-to-drive` does not open it. There is no close command, so the lid has to be pushed shut, and an open seatbox makes a lock request wait in `waiting-seatbox` first | "false" |
 | scooter.aux-battery.charging-system-warning | "show"/"suppress" | Dashboard AUX charging-system warning: notification, charging-condition telltale and status-bar AUX warning icon | "show" |
 | scooter.cb-battery.charging-system-warning | "show"/"suppress" | Dashboard connectivity-box charging-system warning: notification and status-bar CB warning icon | "show" |
 | updates.mdb.channel | string | MDB update channel | "nightly" |
