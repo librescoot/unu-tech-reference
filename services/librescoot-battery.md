@@ -190,7 +190,11 @@ The service uses NFC Type 4 Tag operations to communicate with battery NFC tags:
 A newly selected tag must report one changed payload before stored data is
 trusted. An unconfirmed inactive tag continues through the insertion wake-up
 sequence, but cannot bypass ON admission. After confirmation, unchanged values
-remain valid when complete NFC acquisition succeeds.
+remain valid when complete NFC acquisition succeeds. While a tag is unconfirmed,
+the reader requests an early heartbeat cycle every 3 seconds for up to 9 seconds.
+The request waits until a running cycle reaches `StateWaitUpdate`, so it keeps the
+400 ms command spacing and the status read between ON and the next
+SEATBOX_CLOSED.
 
 `vehicle[drive-start-status]=waiting-battery` requests a status sampling round
 immediately. Requests coalesce with an existing round and remain pending through
@@ -206,7 +210,10 @@ Every ON command uses the shared guard. The first qualified supply may start in
 Uncertain/pending peer ON or OFF still counts as possible power. Adding another
 supply requires either a known non-drive state such as `parked` or `stand-by`
 for five seconds, or a series of stopped ECU samples spanning five seconds in
-`ready-to-drive`. Unknown states block new activation. Running admitted supplies
+`ready-to-drive`. A missing or unreadable `vehicle[state]` is unknown, not
+`stand-by`: it blocks a second supply but lets a sole supply start, so the AUX
+battery keeps charging. The five seconds start at the first non-drive report.
+Unrecognized states block new activation. Running admitted supplies
 retain their heartbeats across state changes. A second pack also needs compatible
 fresh readings; a fresh movement or throttle report blocks its admission.
 `experimental.battery.dual-pack-admission=true` enables voltage-priority selection,
@@ -343,7 +350,7 @@ Each battery reader implements a hierarchical state machine:
 
 **Top-level states:**
 
-- `StateInit` - Waiting for initial vehicle/seatbox state from Redis
+- `StateInit` - Waiting for initial vehicle/seatbox state from Redis; after 5 seconds the reader starts without the missing values (vehicle state unknown, seatbox closed)
 - `StateNFCReaderOff` - NFC reader deinitialized (during recovery)
 - `StateNFCReaderOn` - NFC reader initialized and operational
 
@@ -408,6 +415,7 @@ The service implements multiple recovery mechanisms:
    - Ten seconds is the host search budget, not a hardware guarantee of physical removal
    - Discovery cleanup sends no battery OFF command and preserves possible supply reservations; RF absence does not establish electrical OFF
    - Critical-fault handling and normal suspend rules remain unchanged
+   - `StateTagAbsent` ignores restart and departure events, so they neither start a second poller nor push the watchdog back; `StateCheckPresence` ignores restarts and does not repeat its INSERTED_IN_SCOOTER command; `StateTagPresent` ignores late tag-arrival events
 
 4. **Zero Data Recovery:**
    - Detect when battery returns empty or all-zero data
@@ -418,6 +426,7 @@ The service implements multiple recovery mechanisms:
    - Monitor battery state compliance
    - If state incorrect after timeout, force tag rediscovery
    - Prevents endless stuck states
+   - A timer fire already queued when the heartbeat timer was stopped or restarted is ignored
 
 6. **Cold Boot Recovery:**
    - Detect PN7150 cold boot semantic errors (status 0x06)
@@ -499,7 +508,7 @@ journalctl -u librescoot-battery --since today # Today's logs
 - **PN7150 NFC readers** - Must be accessible via I2C at `/dev/pn5xx_i2c0` and `/dev/pn5xx_i2c1`
 - **Redis server** - Must be running at specified host:port (default: 127.0.0.1:6379)
 - **Battery NFC tags** - Batteries must have functional NFC Type 4 tags
-- **pm-service** - Holds a block inhibitor via pm-service's `/tmp/suspend_inhibitor` socket during NFC transactions, so the MDB does not suspend/hibernate mid-write.
+- **pm-service** - Holds a block inhibitor via pm-service's `/tmp/suspend_inhibitor` socket during NFC transactions, so the MDB does not suspend/hibernate mid-write. A heartbeat cycle holds one connection from `StateHeartbeatActions` to `StateWaitUpdate`; a write outside a cycle holds its own. After a failed acquisition the next attempt follows 30 seconds later, and writes in between proceed unprotected.
 - **Linux kernel** - I2C support and device nodes
 
 **Go Dependencies:**
