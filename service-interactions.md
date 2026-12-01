@@ -805,7 +805,8 @@ Inhibitor ids worth knowing, because fleet tooling matches on their prefixes:
 | id | type | held by | while |
 |---|---|---|---|
 | `download-transfer:{component}` | suspend-only | update-service | an OTA transfer is in flight, both components |
-| `download:{component}`, `preparing:{component}`, `install:{component}` | delay | update-service | the corresponding update phase (advisory only, see below) |
+| `install:{component}` | block | update-service | a `mender-update` rootfs write, both components |
+| `install:{component}-boot` | block | update-service | a boot-region write |
 | `dbc-update` | suspend-only | vehicle-service | a DBC update holds dashboard power |
 | `map-download` | suspend-only | vehicle-service | the dashboard is mid map or tile download, or applying it (longer cap) |
 | `alarm-active` | block | alarm-service | arming, an alarm episode, or authorized seatbox access |
@@ -831,11 +832,11 @@ orphan a suspend inhibit that nothing ever clears:
 | update-service | at startup, clearing a stale one left by a crash or power cut |
 | vehicle-service | whenever it cuts dashboard power, since that is what orphans it |
 
-The `delay`-typed inhibits are advisory: pm-service's blocking check honours only
-`block`, `suspend-only` and `block-except-last-ditch`, and the duration carried in the
-JSON is not read. They
-appear in `power-manager:busy-services` for observability and have no effect on power
-transitions.
+pm-service's blocking check honours only `block`, `suspend-only` and
+`block-except-last-ditch`; a `delay` inhibit and the duration carried in the JSON have no
+effect on power transitions. update-service therefore holds no inhibit for its download,
+preparing and install phases beyond `download-transfer`, and blocks only for the flash
+writes themselves.
 
 ---
 

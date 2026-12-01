@@ -69,8 +69,10 @@ sync/readback/cleanup instead of deliberately stopping halfway.
 
 Local boot maintenance waits while a rootfs update is pending. When the optional commit gate verifies and commits the rootfs, it automatically checks and applies the local boot assets. Waiting for the commit is not a boot-update failure; a failed commit or rollback does not start boot maintenance.
 
-Boot installation requires settled Mender state and holds the update-operation
-lock through its deferred reboot waiter so it cannot interrupt a rootfs install.
+Boot installation requires settled Mender state. On the DBC it holds the
+update-operation lock through its deferred reboot waiter so the reboot cannot
+interrupt a rootfs install; the MDB reboot waiter takes that lock itself only to
+queue the reboot.
 It acquires `power:inhibits[install:{component}-boot]` as a non-expiring `block`
 for `power-state-change`. Before writing, it waits for pm-service's processed
 acknowledgement in `power-manager:busy-services`, using the field
@@ -209,6 +211,7 @@ Values `error:{component}` takes, with `error-message:{component}` carrying the 
 | `delta-base-mismatch` | A delta was built against a different base image than the one installed, so it cannot be applied |
 | `delta-rejected` | A delta does not apply to the installed version (wrong channel, or not newer) |
 | `delta-apply-failed` | Applying a locally delivered delta failed |
+| `insufficient-space` | A locally delivered or staged delta chain needs more free space under `/data/ota/tmp` than is available. Checked before the base is unpacked |
 | `delta-base-mismatch` | A delta was built for a base image other than the staged one it was applied against |
 | `staged-read-failed` | The component's download directory could not be read while resolving `apply-staged-updates` |
 | `no-running-version` | The running version could not be determined, so staged update files cannot be resolved |
@@ -226,6 +229,17 @@ Stable and custom Nightly releases do not produce `.hdelta` assets.
 The delta metadata identifies the patch algorithm; an unknown algorithm fails
 rather than being interpreted as xdelta. Both formats use the same base and
 reconstructed payload checksum checks and the same full-update fallback.
+
+#### Free space for delta assembly
+
+Before unpacking the base, the applier compares the chain's peak disk use with
+the free space under `/data/ota/tmp`. The peak is the largest of two decompressed
+payloads plus the largest delta, one payload plus the base artifact, and two
+copies of the base artifact, using the largest decompressed rootfs size recorded
+in the delta metadata. A chain that does not fit is refused at once: a local or
+staged apply reports `insufficient-space`, and a downloaded chain falls back to
+the full image with a `delta-failed` reason naming the needed and free space. A
+delta whose metadata records no decompressed size skips the check.
 
 #### Staged updates
 
@@ -380,7 +394,11 @@ Lifecycle commands (`start-dbc`, `complete-dbc`) are **published** to the shared
 
 ### Hash: `power:inhibits` (written via inhibitor client)
 
-Written during download/install to prevent suspend/hibernate. See [pm-service docs](librescoot-pm.md) for inhibitor details.
+- `download-transfer:{component}` (`suspend-only`) while a transfer or delta assembly runs, when `download-max-duration` is set
+- `install:{component}` (`block`, no expiry) for the duration of every `mender-update` rootfs write, on both boards and from any source; startup removes one left by an unclean exit
+- `install:{component}-boot` (`block`, no expiry) around boot-region writes, described above
+
+See [pm-service docs](librescoot-pm.md) for inhibitor details.
 
 ## Configuration via Redis
 
@@ -467,6 +485,7 @@ Configured via `updates.{component}.method` in Redis settings. Default is `delta
 ## Reboot Behavior
 
 - **MDB**: waits until the vehicle is in `stand-by` for 3 minutes on periodic updates; manual updates skip that duration. Both rootfs and boot-update reboots additionally wait for the DBC rootfs and boot updates to reach a terminal outcome, `vehicle[dbc-updating]` false or absent, and `vehicle[dashboard:power]=off`. An absent lifecycle flag is the vehicle service's cold-start default, before any DBC update. The MDB remains available through DBC activation and confirmation, then rechecks vehicle state and standby duration before requesting `scooter:power reboot`. Missing vehicle state or dashboard power, unknown update statuses and read failures defer the request. UMS reboot ownership remains authoritative. See [update-service v0.17.4](https://github.com/librescoot/update-service/tree/v0.17.4).
+  The wait runs in the background after the install operation returns, without the transfer suspend hold, the update-operation lock or the heartbeat, so the MDB can suspend and other update commands are accepted meanwhile. It takes the operation lock only to queue the reboot, and defers while another update operation runs. One wait lasts at most two hours, enough for a DBC update still downloading when the MDB install finishes; an expired wait leaves the update `pending-reboot` and starts again at the next `stand-by` entry. Stopping the service cancels it.
 - **DBC**: sets status to `pending-reboot` and reboots itself once the vehicle is in `stand-by`. The local activation reboot is gated on `stand-by` alone — never `ready-to-drive` or `parked`, where the rider is present — so activation waits out the rider; a pending artifact that never gets its stand-by reboot still applies on the next power cycle. When the dashboard powers off, the MDB clears only a DBC `downloading` or `preparing` status. `pending-reboot` is kept for the DBC's own recovery on the next power-on, and it does not block MDB orchestration of the DBC.
 - With `--dry-run`: logs reboot intent only
 
