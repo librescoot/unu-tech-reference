@@ -15,9 +15,13 @@ Pages: dashboard with live vehicle, battery, connectivity, board and fault state
   -redis-addr string    Redis server address (default "localhost:6379")
   -data string          Data directory exposed in the file browser and used for
                         keycard, OTA and log-bundle paths (default "/data")
-  -token string         Require this bearer token on every request (default: no auth)
+  -token string         Require this bearer token on every request and enable
+                        the shell (default: no auth, no shell)
+  -allow-host string    Comma-separated extra hostnames accepted in the Host
+                        header
   -sunshine-url string  Sunshine instance for the Cloud page (default "https://sunshine.rescoot.org")
-  -no-shell             Disable the shell page and its API
+  -no-shell             Disable the shell page and its API even when -token
+                        is set
   -version              Print version and exit
 ```
 
@@ -67,12 +71,12 @@ Status reads and mutations use separate bounded queues with one worker each. Slo
 
 ## HTTP API
 
-All routes accept the optional bearer token as `Authorization: Bearer` or `?token=`. State-changing requests carrying a foreign `Origin` or `Sec-Fetch-Site` are rejected.
+Every request must name lsd in its `Host` header: the IP and port of the listener it arrived on, `localhost` or a loopback address at any port, or a name given with `-allow-host`. Other hosts get `421 Misdirected Request`, which defeats DNS rebinding. All routes accept the optional bearer token as `Authorization: Bearer` or `?token=`. State-changing requests carrying a foreign `Origin` or `Sec-Fetch-Site` are rejected.
 
 | Request | Behaviour |
 |---|---|
 | `GET /` | Embedded UI |
-| `GET /api/info` | Version, data directory, Sunshine URL, whether a token is required |
+| `GET /api/info` | Version, data directory, Sunshine URL, whether a token is required, whether the shell is enabled |
 | `GET /api/status` | Snapshot: the hashes above plus the fault sets |
 | `GET /api/stream` | Server-Sent Events: a `status` snapshot, then `{h, f, v}` field patches, `{h, f: "fault", set}` fault sets, and `keycard:events` payloads |
 | `GET /api/faults`, `GET /api/events` | Fault sets; recent `events:faults` entries |
@@ -86,6 +90,7 @@ All routes accept the optional bearer token as `Authorization: Bearer` or `?toke
 | `GET /api/updates`, `PUT /api/updates/upload`, `POST /api/updates/action` | OTA state; stage a `.mender` or `.delta` under `/data/ota/<board>`; check, preview, channel switch, install, delete |
 | `GET /api/services`, `POST /api/services/action` | Known units; start, stop, restart, enable, disable |
 | `GET/POST /api/system/logs`, `GET /api/system/journal` | Log bundles via `lsc logs`; journal tail per unit or dmesg |
+| `POST /api/shell`, `POST /api/shell/signal` | Run one `sh -c` command as root with streamed output; signal a running command. Only with `-token`; also require `Content-Type: application/json` and `X-Lsd-Shell: 1` |
 
 ### Sunshine setup
 
@@ -101,4 +106,4 @@ The DBC's update-service runs on the DBC with its own `/data`. A file uploaded f
 
 ## Security
 
-The daemon runs as root and has full control over the scooter, including a browser shell unless `-no-shell` is set. The default listeners bind to usb0 and an assigned `wg0` IPv4 address, not the mobile-network interface. Every WireGuard peer that can reach the port can control the scooter unless access is restricted with `-token` or a firewall. There is no TLS; USB is point-to-point and WireGuard encrypts its traffic. Use `-no-shell` to remove the shell page and API when they are not needed.
+The daemon runs as root and has full control over the scooter. The browser shell is served only when `-token` is set, which puts every request on every listener behind the token; `-no-shell` disables it even then. The shipped unit sets no token, so the shell is off and the other pages work over usb0 without authentication. The default listeners bind to usb0 and an assigned `wg0` IPv4 address, not the mobile-network interface. Without `-token`, every WireGuard peer that can reach the port can control the scooter, including unlock; restrict access with `-token` or a firewall. The `Host` allowlist keeps a web page in a browser on either link from reaching lsd through DNS rebinding. There is no TLS; USB is point-to-point and WireGuard encrypts its traffic.
