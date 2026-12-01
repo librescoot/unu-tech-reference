@@ -39,54 +39,64 @@ The wire value 6 is dedicated so the firmware picks `POWER_MODE_ACTIVE` (parked-
 
 ```mermaid
 stateDiagram-v2
+    state "stand-by" as stand_by
+    state "ready-to-drive" as ready_to_drive
+    state "waiting-seatbox" as waiting_seatbox
+    state "shutting-down" as shutting_down
+    state "waiting-hibernation-confirm" as waiting_hibernation_confirm
+    state "waiting-hibernation" as waiting_hibernation
+    state "hop-on" as hop_on
+    state "hop-on-learning" as hop_on_learning
+    state "waiting-hibernation-seatbox" as waiting_hibernation_seatbox
+    state "waiting-hibernation-advanced" as waiting_hibernation_advanced
     [*] --> unknown
-    unknown --> stand-by: init complete (initial state)
+    unknown --> stand_by: init complete (initial state)
     unknown --> updating: init complete (updating)
-    unknown --> ready-to-drive: init complete (default)
+    unknown --> ready_to_drive: init complete (default)
 
-    stand-by --> ready-to-drive: keycard auth / unlock request
+    stand_by --> ready_to_drive: keycard auth / unlock request
 
-    ready-to-drive --> parked: kickstand down (after 1s timer)
-    ready-to-drive --> ready-to-drive: conditions still met
+    ready_to_drive --> parked: kickstand down (after 1s timer)
+    ready_to_drive --> ready_to_drive: conditions still met
 
-    parked --> ready-to-drive: kickstand up + all conditions met
-    parked --> waiting-seatbox: keycard auth (when not activating)
-    parked --> shutting-down: lock request
-    parked --> waiting-hibernation-confirm: lock-hibernate request
-    parked --> waiting-hibernation: hibernation timer (manual)
+    parked --> ready_to_drive: kickstand up + all conditions met
+    parked --> waiting_seatbox: keycard auth (when not activating)
+    parked --> shutting_down: lock request
+    parked --> waiting_hibernation_confirm: lock-hibernate request
+    parked --> waiting_hibernation: hibernation timer (manual)
 
-    parked --> hop-on: scooter:hop-on engage
-    parked --> hop-on-learning: scooter:hop-on engage-learning
-    hop-on --> parked: scooter:hop-on release / unlock request
-    hop-on-learning --> parked: scooter:hop-on release / unlock request
-    hop-on --> shutting-down: lock / keycard / auto-standby
-    hop-on-learning --> shutting-down: lock / keycard / auto-standby
+    parked --> hop_on: scooter:hop-on engage
+    parked --> hop_on_learning: scooter:hop-on engage-learning
+    hop_on --> parked: scooter:hop-on release / unlock request
+    hop_on_learning --> parked: scooter:hop-on release / unlock request
+    hop_on --> shutting_down: lock / keycard / auto-standby
+    hop_on_learning --> shutting_down: lock / keycard / auto-standby
 
-    waiting-seatbox --> ready-to-drive: seatbox closed + conditions met
-    waiting-seatbox --> parked: seatbox closed (not ready)
-    waiting-seatbox --> shutting-down: keycard auth / lock request
-    waiting-seatbox --> ready-to-drive: unlock request
-    waiting-seatbox --> waiting-hibernation-confirm: lock-hibernate request
+    waiting_seatbox --> ready_to_drive: seatbox closed + conditions met
+    waiting_seatbox --> parked: seatbox closed (not ready)
+    waiting_seatbox --> shutting_down: keycard auth / lock request
+    waiting_seatbox --> ready_to_drive: unlock request
+    waiting_seatbox --> waiting_hibernation_confirm: lock-hibernate request
 
-    shutting-down --> stand-by: timeout (~5s)
+    shutting_down --> stand_by: timeout (~5s)
 
-    updating --> shutting-down: update complete / not updating
-    updating --> shutting-down: timeout (30min abort)
-    updating --> ready-to-drive: keycard auth / unlock request
+    updating --> shutting_down: update complete / not updating
+    updating --> shutting_down: timeout (30min abort)
+    updating --> ready_to_drive: keycard auth / unlock request
 
-    waiting-hibernation --> waiting-hibernation-seatbox: keycard tap (seatbox open)
-    waiting-hibernation --> waiting-hibernation-advanced: brakes held (10s timer)
-    waiting-hibernation --> ready-to-drive: timeout (60s) / kickstand raised / unlock
-    waiting-hibernation --> shutting-down: lock request
-    waiting-hibernation --> waiting-hibernation-confirm: lock-hibernate request
+    waiting_hibernation --> waiting_hibernation_seatbox: keycard tap (seatbox open)
+    waiting_hibernation --> waiting_hibernation_advanced: brakes held (10s timer)
+    waiting_hibernation --> ready_to_drive: timeout (60s) / kickstand raised / unlock
+    waiting_hibernation --> shutting_down: lock request
+    waiting_hibernation --> waiting_hibernation_confirm: lock-hibernate request
 
-    waiting-hibernation-advanced --> ready-to-drive: brakes released
-    waiting-hibernation-advanced --> waiting-hibernation-confirm: keycard auth
+    waiting_hibernation_advanced --> ready_to_drive: brakes released
+    waiting_hibernation_advanced --> waiting_hibernation_confirm: keycard auth
 
-    waiting-hibernation-seatbox --> waiting-hibernation: seatbox closed
-    waiting-hibernation-seatbox --> waiting-hibernation-confirm: keycard auth
+    waiting_hibernation_seatbox --> waiting_hibernation: seatbox closed
+    waiting_hibernation_seatbox --> waiting_hibernation_confirm: keycard auth
 
-    waiting-hibernation-confirm --> shutting-down: timeout (3s, then hibernate)
+    waiting_hibernation_confirm --> shutting_down: timeout (3s, then hibernate)
 ```
 
 ### Key Transition Conditions
@@ -142,18 +152,21 @@ The "-imminent" suffix indicates that a power state change is about to occur but
 
 ```mermaid
 stateDiagram-v2
+    state "suspending-imminent" as suspending_imminent
+    state "hibernating-imminent" as hibernating_imminent
+    state "reboot-imminent" as reboot_imminent
     [*] --> booting
     booting --> running: boot complete (~5s)
-    running --> suspending-imminent: suspend request
-    suspending-imminent --> suspending: pre-suspend delay (~60s)
-    suspending-imminent --> running: abort suspend
-    suspending --> hibernating-imminent: low battery / hibernate request
+    running --> suspending_imminent: suspend request
+    suspending_imminent --> suspending: pre-suspend delay (~60s)
+    suspending_imminent --> running: abort suspend
+    suspending --> hibernating_imminent: low battery / hibernate request
     suspending --> running: wakeup
-    hibernating-imminent --> hibernating: iMX6 power down (~20s)
-    hibernating-imminent --> running: abort hibernation
+    hibernating_imminent --> hibernating: iMX6 power down (~20s)
+    hibernating_imminent --> running: abort hibernation
     hibernating --> booting: wakeup (brakes/BLE)
-    running --> reboot-imminent: reboot request
-    reboot-imminent --> reboot: pre-reboot delay
+    running --> reboot_imminent: reboot request
+    reboot_imminent --> reboot: pre-reboot delay
     reboot --> booting: system restart
 ```
 
