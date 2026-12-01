@@ -2367,10 +2367,12 @@ the field that changed as the payload:</p>
 is the kernel receive time, not the time of the Redis write. It remains
 unchanged during CAN silence and is not advanced by unrelated status frames.
 Consumers must check its age and handle missing or future timestamps.</p>
-<p>At startup the service deletes <code>updated-at</code> and the motion status fields
+<p>At startup the service deletes <code>updated-at</code>, the motion status fields
 (<code>motor:voltage</code>, <code>motor:current</code>, <code>rpm</code>, <code>speed</code>, <code>raw-speed</code>,
-<code>corrected-speed</code>, <code>throttle</code>, <code>brake</code>, <code>power</code>). They stay absent until the
-first motion status frame is decoded. An absent field means unknown, not zero.</p>
+<code>corrected-speed</code>, <code>throttle</code>, <code>brake</code>, <code>power</code>) and the regen fields derived
+from them (<code>regen-available</code>, <code>regen-reason</code>, <code>regen-expected</code>). They stay
+absent until the first motion status frame is decoded. An absent field means
+unknown, not zero.</p>
 <h3 id="hash-settings">Hash: <code>settings</code><a class="headerlink" href="#hash-settings" title="Permanent link">&para;</a></h3>
 <p><strong>Fields read:</strong></p>
 <ul>
@@ -2380,7 +2382,10 @@ first motion status frame is decoded. An absent field means unknown, not zero.</
 <li><code>engine-ecu.kers-voltage</code> - KERS target voltage in mV (Bosch only; default: 56000, valid range 42000-58000)</li>
 <li><code>engine-ecu.boost</code> - Boost mode enable/disable ("true" enables, any other value disables)</li>
 </ul>
-<p>Loaded on startup; updated live via <code>settings</code> pub/sub.</p>
+<p>Loaded on startup; updated live via <code>settings</code> pub/sub. A changed KERS
+current or voltage, including the switch to <code>kers-power-dual</code> when a second
+battery becomes active, is sent to the ECU right away while it is powered,
+without waiting for the next KERS enable decision.</p>
 <h3 id="pubsub-subscriptions">Pub/Sub Subscriptions<a class="headerlink" href="#pubsub-subscriptions" title="Permanent link">&para;</a></h3>
 <p>The service subscribes to the following channels to monitor system state:</p>
 <ul>
