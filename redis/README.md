@@ -73,7 +73,7 @@ hgetall engine-ecu
 | kers-accepted-voltage | integer (mV) | EBS regen voltage cap the ECU accepted, echoed after clamping (Bosch) | "0" |
 | kers-accepted-current | integer (mA) | EBS regen current limit the ECU accepted (Bosch) | "0" |
 | regen-available | "on"/"off" | Derived: can regen happen right now | "on" |
-| regen-reason | string | Derived: none/cold/hot/off/full | "none" |
+| regen-reason | string | Derived: none/cold/hot/off/standstill/full | "none" |
 | regen-expected | integer (mA) | Derived: expected regen current envelope (0 on non-Bosch) | "0" |
 | motor:voltage | integer (mV) | Motor voltage | "52140" |
 | motor:current | integer (mA) | Motor current (signed; negative during regen) | "0" |
@@ -100,8 +100,9 @@ The `updated-at` field records the kernel receive time of a valid motion status
 frame, in Unix milliseconds. ECU-service writes it and publishes `updated-at`
 on `engine-ecu` at most once per second while such frames arrive. It is not
 refreshed by a timer during silence or by unrelated status frames.
-After an ECU-service restart, `updated-at` and the motion fields are absent
-until the first motion status frame arrives; absent means unknown.
+After an ECU-service restart, `updated-at`, the motion fields and the derived
+`regen-available`, `regen-reason` and `regen-expected` fields are absent until
+the first motion status frame arrives; absent means unknown.
 Battery-service reads this field with `rpm`, `raw-speed` and `throttle` when
 it considers adding a supply. See the
 [battery admission gates](../services/librescoot-battery.md#experimental-dual-pack-admission).

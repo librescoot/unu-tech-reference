@@ -90,10 +90,12 @@ is the kernel receive time, not the time of the Redis write. It remains
 unchanged during CAN silence and is not advanced by unrelated status frames.
 Consumers must check its age and handle missing or future timestamps.
 
-At startup the service deletes `updated-at` and the motion status fields
+At startup the service deletes `updated-at`, the motion status fields
 (`motor:voltage`, `motor:current`, `rpm`, `speed`, `raw-speed`,
-`corrected-speed`, `throttle`, `brake`, `power`). They stay absent until the
-first motion status frame is decoded. An absent field means unknown, not zero.
+`corrected-speed`, `throttle`, `brake`, `power`) and the regen fields derived
+from them (`regen-available`, `regen-reason`, `regen-expected`). They stay
+absent until the first motion status frame is decoded. An absent field means
+unknown, not zero.
 
 ### Hash: `settings`
 
@@ -105,7 +107,10 @@ first motion status frame is decoded. An absent field means unknown, not zero.
 - `engine-ecu.kers-voltage` - KERS target voltage in mV (Bosch only; default: 56000, valid range 42000-58000)
 - `engine-ecu.boost` - Boost mode enable/disable ("true" enables, any other value disables)
 
-Loaded on startup; updated live via `settings` pub/sub.
+Loaded on startup; updated live via `settings` pub/sub. A changed KERS
+current or voltage, including the switch to `kers-power-dual` when a second
+battery becomes active, is sent to the ECU right away while it is powered,
+without waiting for the next KERS enable decision.
 
 ### Pub/Sub Subscriptions
 
