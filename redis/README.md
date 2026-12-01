@@ -399,7 +399,7 @@ Available commands:
 - `ltc-force-enable` / `ltc-force-disable` - Force the LTC4020 aux charger on/off (bypass safety gating)
 - `ltc-status` - Query the LTC4020 aux charger state
 - `data-stream-sync` - Re-push the current data-stream state to the nRF52
-- `firmware-update` - Trigger an nRF52 firmware update from `/usr/share/nrf-fw/`
+- `firmware-update` - Flash the newest nRF52 zip pair from `/usr/share/nrf-fw/` without a version comparison (can reflash or downgrade); ignored while another nRF update runs
 
 #### Bluetooth Event Subscriptions
 

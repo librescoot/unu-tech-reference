@@ -249,7 +249,7 @@ The service consumes commands from:
 - `ltc-force-enable` - Force-enable LTC4020 aux charger (bypasses safety check)
 - `ltc-force-disable` - Force-disable LTC4020 aux charger
 - `ltc-status` - Query LTC4020 charger status
-- `firmware-update` - Trigger immediate nRF firmware update
+- `firmware-update` - Flash the newest matching `-bl-`/`-app-` zip pair in the firmware directory immediately, without comparing it to the running version, so it can also reflash or downgrade. Ignored while another nRF update is running.
 - `data-stream-sync` - Sync the nRF data stream (internal; not used by the phone app)
 
 ### Clearing paired phones
@@ -401,7 +401,7 @@ BLE services and characteristics are defined in the nRF52 firmware.
 
 ### Runtime Behavior
 
-- **UART message processing:** Continuous reception of USOCK frames with CBOR-encoded payloads from nRF52
+- **UART message processing:** Continuous reception of USOCK frames with CBOR-encoded payloads from nRF52. OTA and file-transfer frames are handled inline by the reader; all other frames are handled one at a time in arrival order. When 256 frames are waiting, further frames are dropped until the queue drains, with one log warning per burst. Extended commands run in arrival order on a separate worker so that slow commands do not delay state or link frames; when 32 commands are waiting, further commands are dropped without a response.
 - **Battery updates:** Writes CB battery and auxiliary battery data to Redis hashes
 - **Vehicle state synchronization:** Monitors Redis pub/sub channels and forwards state changes to nRF52
 - **BLE events:** Receives BLE characteristic writes from nRF52 as event strings and converts to Redis LPUSH commands
