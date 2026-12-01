@@ -231,7 +231,7 @@ Stores systemd inhibitors preventing suspend. Cleared and repopulated on updates
 
 | Field | Type | Description | Example |
 |-------|------|-------------|----------|
-| <who> <why> <what> | string | Service inhibitor | "block" or "delay" |
+| <who> <why> <what> | string | Service inhibitor type: "block", "delay", "suspend-only" or "block-except-last-ditch" | "block" |
 
 Published to `power-manager:busy-services` channel with value "updated" when changed.
 

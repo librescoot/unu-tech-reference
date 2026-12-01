@@ -551,7 +551,7 @@ Note: version-service does not publish on any channel. It runs once at boot via 
 |------|--------|---------|
 | `alarm` | `status` ("disabled", "disarmed", "armed", "level-1-triggered", "level-2-triggered"), `alarm-active`, `trigger:source`, `trigger:timestamp` | `alarm` |
 | `settings` | `alarm.enabled`, `alarm.honk`, `alarm.duration`, `alarm.seatbox-trigger`, `alarm.hairtrigger`, `alarm.hairtrigger-duration`, `alarm.l1-cooldown` | `settings` |
-| `power:inhibits` | `alarm-active` (block) | `power:inhibits` |
+| `power:inhibits` | `alarm-active` (block; block-except-last-ditch while preparing motion-service for hibernation) | `power:inhibits` |
 
 **Produces queues (LPUSH):**
 
@@ -808,7 +808,8 @@ Inhibitor ids worth knowing, because fleet tooling matches on their prefixes:
 | `download:{component}`, `preparing:{component}`, `install:{component}` | delay | update-service | the corresponding update phase (advisory only, see below) |
 | `dbc-update` | suspend-only | vehicle-service | a DBC update holds dashboard power |
 | `map-download` | suspend-only | vehicle-service | the dashboard is mid map or tile download, or applying it (longer cap) |
-| `alarm-active` | block | alarm-service | an alarm is sounding |
+| `alarm-active` | block | alarm-service | arming, an alarm episode, or authorized seatbox access |
+| `alarm-active` | block-except-last-ditch | alarm-service | armed and hibernation imminent, until motion-service confirms the hibernation profile |
 | `modem-active` | block | modem-service | the modem is powered |
 
 `download-transfer` is what keeps the MDB out of suspend during an OTA. Without it
@@ -831,7 +832,8 @@ orphan a suspend inhibit that nothing ever clears:
 | vehicle-service | whenever it cuts dashboard power, since that is what orphans it |
 
 The `delay`-typed inhibits are advisory: pm-service's blocking check honours only
-`block` and `suspend-only`, and the duration carried in the JSON is not read. They
+`block`, `suspend-only` and `block-except-last-ditch`, and the duration carried in the
+JSON is not read. They
 appear in `power-manager:busy-services` for observability and have no effect on power
 transitions.
 
