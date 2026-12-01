@@ -4,25 +4,28 @@
         <loc>https://reference.librescoot.org/v1.0.1/</loc>
       </url>
       <url>
-        <loc>https://reference.librescoot.org/v1.0.1/electronic/</loc>
-      </url>
-      <url>
-        <loc>https://reference.librescoot.org/v1.0.1/mechanical/</loc>
-      </url>
-      <url>
-        <loc>https://reference.librescoot.org/v1.0.1/wiring/</loc>
+        <loc>https://reference.librescoot.org/v1.0.1/battery-charger/</loc>
       </url>
       <url>
         <loc>https://reference.librescoot.org/v1.0.1/battery/</loc>
       </url>
       <url>
-        <loc>https://reference.librescoot.org/v1.0.1/battery-charger/</loc>
-      </url>
-      <url>
         <loc>https://reference.librescoot.org/v1.0.1/bluetooth/</loc>
       </url>
       <url>
-        <loc>https://reference.librescoot.org/v1.0.1/redis/</loc>
+        <loc>https://reference.librescoot.org/v1.0.1/bluetooth/utils/decode_logs/</loc>
+      </url>
+      <url>
+        <loc>https://reference.librescoot.org/v1.0.1/dashboard/</loc>
+      </url>
+      <url>
+        <loc>https://reference.librescoot.org/v1.0.1/dashboard/REDIS/</loc>
+      </url>
+      <url>
+        <loc>https://reference.librescoot.org/v1.0.1/electronic/</loc>
+      </url>
+      <url>
+        <loc>https://reference.librescoot.org/v1.0.1/mechanical/</loc>
       </url>
       <url>
         <loc>https://reference.librescoot.org/v1.0.1/nrf/</loc>
@@ -34,7 +37,7 @@
         <loc>https://reference.librescoot.org/v1.0.1/nrf/power-management/</loc>
       </url>
       <url>
-        <loc>https://reference.librescoot.org/v1.0.1/states/</loc>
+        <loc>https://reference.librescoot.org/v1.0.1/redis/</loc>
       </url>
       <url>
         <loc>https://reference.librescoot.org/v1.0.1/services/</loc>
@@ -76,12 +79,12 @@
         <loc>https://reference.librescoot.org/v1.0.1/services/librescoot-vehicle/</loc>
       </url>
       <url>
-        <loc>https://reference.librescoot.org/v1.0.1/dashboard/</loc>
-      </url>
-      <url>
-        <loc>https://reference.librescoot.org/v1.0.1/dashboard/REDIS/</loc>
+        <loc>https://reference.librescoot.org/v1.0.1/states/</loc>
       </url>
       <url>
         <loc>https://reference.librescoot.org/v1.0.1/tools/lsc/</loc>
+      </url>
+      <url>
+        <loc>https://reference.librescoot.org/v1.0.1/wiring/</loc>
       </url>
 </urlset>
