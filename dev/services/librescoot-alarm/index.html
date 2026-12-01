@@ -2563,7 +2563,7 @@ after the fact why a parked scooter sounded its horn.</p>
 <p><strong>Fields written (if CLI flags set):</strong> same fields, overrides Redis values on startup.</p>
 <p><strong>Subscribed channels:</strong> <code>settings</code></p>
 <h3 id="hash-power-manager">Hash: <code>power-manager</code><a class="headerlink" href="#hash-power-manager" title="Permanent link">&para;</a></h3>
-<p><strong>Fields read:</strong> <code>state</code>. Hibernation-imminent transitions trigger the synchronous <code>prepare-hibernation</code> Call.</p>
+<p><strong>Fields read:</strong> <code>state</code>. Hibernation-imminent transitions, including <code>hibernating-for-imminent</code>, trigger the synchronous <code>prepare-hibernation</code> Call.</p>
 <p><strong>Subscribed channels:</strong> <code>power-manager</code></p>
 <h3 id="hash-usb">Hash: <code>usb</code><a class="headerlink" href="#hash-usb" title="Permanent link">&para;</a></h3>
 <p><strong>Fields read:</strong> <code>mode</code>. A value of <code>ums</code> or <code>ums-by-dbc</code> suppresses the alarm for the duration of the mass-storage session (see <a href="#ums-suppression">UMS Suppression</a>).</p>
@@ -2582,7 +2582,7 @@ after the fact why a parked scooter sounded its horn.</p>
 </ul>
 <h3 id="rpc-calls-synchronous-via-redis-ipc-callmethod">RPC Calls (synchronous, via redis-ipc CallMethod)<a class="headerlink" href="#rpc-calls-synchronous-via-redis-ipc-callmethod" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong><code>motion:rpc/prepare-hibernation</code></strong> — called when <code>power-manager.state</code> flips to <code>hibernating-imminent</code> while in <code>StateArmed</code>, OR on entry to <code>StateArmed</code> if <code>hibernationImminent</code> is already true. Blocks until motion-service confirms the chip is in <code>armed-hibernation</code> profile. ~180 ms round-trip. On failure: alarm-service holds the suspend inhibitor and pm-service stays blocked rather than hibernating with an unverified chip profile.</li>
+<li><strong><code>motion:rpc/prepare-hibernation</code></strong> — called when <code>power-manager.state</code> enters a hibernation-imminent state while armed, or on entry to armed when hibernation is already imminent. The alarm-service holds its suspend inhibitor while motion-service confirms the <code>armed-hibernation</code> profile, then releases it. On failure, it retains the inhibitor rather than allowing hibernation with an unverified profile.</li>
 </ul>
 <h3 id="lists-consumed-brpop">Lists Consumed (BRPOP)<a class="headerlink" href="#lists-consumed-brpop" title="Permanent link">&para;</a></h3>
 <ul>

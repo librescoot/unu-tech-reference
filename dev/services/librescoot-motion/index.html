@@ -2267,7 +2267,7 @@
 <h3 id="subscribed-hashes-hashwatcher-with-50-ms-debounce-startwithsync">Subscribed Hashes (HashWatcher with 50 ms debounce + StartWithSync)<a class="headerlink" href="#subscribed-hashes-hashwatcher-with-50-ms-debounce-startwithsync" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>alarm</code> — field <code>status</code>. Drives chip profile derivation.</li>
-<li><code>power-manager</code> — field <code>state</code>. Hibernation-imminent states route armed → armed-hibernation profile.</li>
+<li><code>power-manager</code> — field <code>state</code>. Hibernation states, including <code>hibernating-for-imminent</code> and <code>hibernating-for</code>, select the armed-hibernation profile when the alarm is armed.</li>
 <li><code>vehicle</code>, field <code>state</code>: sets the telemetry poll rate on both pollers (5 Hz in <code>parked</code> / <code>ready-to-drive</code>, 1 Hz otherwise).</li>
 </ul>
 <h3 id="pubsub-channels">Pub/Sub Channels<a class="headerlink" href="#pubsub-channels" title="Permanent link">&para;</a></h3>
