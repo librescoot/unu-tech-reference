@@ -46,19 +46,18 @@ Code defaults (applied when a key is absent):
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `uplink.server_url` | — (required) | WebSocket URL of the uplink server |
-| `uplink.keepalive_interval` | `5m` | Client keepalive cadence |
+| `uplink.keepalive_interval` | `5m` | Client keepalive and WebSocket ping cadence; the connection is dropped after two intervals without any inbound frame |
 | `uplink.reconnect_max_delay` | `5m` | Cap for the reconnect backoff |
 | `scooter.identifier` / `scooter.token` | — (required) | Server-issued credential presented in `auth` |
 | `scooter.name` | empty | Optional display name |
-| `environment` | `production` | `development` unlocks otherwise-restricted commands (notably `shell`) |
+| `environment` | `production` | Reported as `meta.environment`; does not gate commands |
 | `service_name` | auto-detected | systemd unit name used by the `restart` command |
 | `ntp.enabled` / `ntp.server` | `true` / `pool.ntp.org` | Clock synchronisation; the clock counts as trusted only after the first successful sync — until then telemetry timestamps are monotonic-relative and reprojected afterwards |
 | `telemetry.transmit_period` | `5m` | How often the offline telemetry buffer drains |
-| `telemetry.event_buffer_path` | `/data/uplink-service/events.queue` | Line-oriented offline event buffer |
+| `telemetry.event_buffer_path` | `/data/uplink-service/events.queue` | Line-oriented offline event buffer, newest 1000 events |
 | `telemetry.event_max_retries` | `5` | Delivery attempts before a buffered event is discarded |
 | `telemetry.buffer.max_size` | `1000` | Offline snapshots kept before subsampling |
-| `telemetry.buffer.max_retries` / `retry_interval` | `5` / `1m` | Snapshot delivery retries |
-| `telemetry.buffer.persist_path` | `/data/uplink-service/telemetry-buffer.json` | Survives restarts |
+| `telemetry.buffer.persist_path` | `/data/uplink-service/telemetry-buffer.json` | Disk copy of the snapshot buffer (also kept in Redis key `uplink-service:telemetry-buffer`); survives restarts |
 | `telemetry.intervals` | driving `30s`, standby `5m`, standby_no_battery `8h`, hibernate `24h` | Liveness cadence: `ready-to-drive` uses driving, `hibernating` uses hibernate, all other states use standby (main battery present) or standby_no_battery (absent) |
 | `redis_url` | `localhost:6379` | Vehicle Redis/Valkey |
 
@@ -89,14 +88,21 @@ The collector adds `meta.build-version`, `meta.environment`,
 `meta.identifier`, an MDB board serial, and modem fields. Vehicle states
 `hop-on` and `hop-on-learning` are reported as `stand-by` and `parked`
 (the cloud protocol does not know the hop-on family). While disconnected,
-changes accumulate in the persistent offline buffer and drain after
-reconnect; the telemetry baseline resets on disconnect so the next connection
-starts with a fresh full snapshot.
+interval and change-triggered flushes store full snapshots in the persistent
+offline buffer, as does a full snapshot whose send fails; the buffer drains
+as one `telemetry_batch` after reconnect and every `transmit_period`. It is
+written to Redis and `persist_path` (temporary file, fsync, rename) at most
+every 30 s and on shutdown, so a power cut can lose up to the last 30 s of
+offline snapshots. The telemetry baseline resets on disconnect so the next
+connection starts with a fresh full snapshot.
 
 ## Events
 
 Events are sent when connected and buffered to the line-oriented event file
-otherwise, with exponential retries up to `event_max_retries`. Emitted types:
+otherwise. Buffered events are replayed with the timestamp at which they
+occurred; a failed send increments the event's retry count, and events that
+reach `event_max_retries` are discarded. The queue keeps the newest 1000
+events. Emitted types:
 
 `battery_critical`, `cb_battery_critical`, `power_state_change`, `nrf_reset`,
 `connectivity_lost`/`connectivity_regained`, `lock_state_change`
@@ -118,12 +124,12 @@ and a `success`/`failed` status. Redis-side mappings:
 |---|---|
 | `unlock`, `lock`, `lock_hibernate`, `force_lock` | `scooter:state`: `unlock`, `lock`, `lock-hibernate`, `force-lock` |
 | `open_seatbox` | `scooter:seatbox`: `open` |
-| `honk` | `scooter:horn`: `on`, then `off` after `duration` ms |
+| `honk` | `scooter:horn`: `on`, then `off` after `duration` ms (1 to 10000) |
 | `blinker_left/right/both/off` | `scooter:blinker` |
 | `dashboard_on/off`, `engine_on/off`, `handlebar_lock/unlock` | `scooter:hardware` |
 | `reboot`, `hibernate`, `hibernate_manual` | `scooter:power` |
 | `alarm_arm/disarm/enable/disable/stop` | `scooter:alarm` |
-| `trip_reset` | `scooter:trip`: JSON `counter.reset` with `source` `uplink` and a ≤60 s deadline (trip-service rejects stale deadlines) |
+| `trip_reset` | `scooter:trip`: JSON `counter.reset` with `source` `uplink` and a 30 s deadline (trip-service rejects deadlines more than 60 s ahead or already past) |
 | `update_check` | `scooter:update:mdb`/`:dbc`: `check-now`; a both-board request collapses to the MDB when `settings[updates.mdb.orchestrate-dbc]` is on |
 
 Additionally: `locate` and `alarm` (parameterized pulse sequences),
@@ -133,15 +139,17 @@ service's own YAML), `keycards:*` (list/add/delete/master key over
 `scooter:keycard`, serialized to one request in flight with results
 correlated via `keycard[command-result]` and a 5 s timeout), `redis` (raw
 Redis commands; disabled by the example config), `restart` (SIGTERM so
-systemd respawns the unit), `get_state`, `ping`, and `shell` (development
-environment only).
+systemd respawns the unit), `get_state`, and `ping`.
 
 ## Connection lifecycle
 
 1. `auth` with `identifier`, `token`, client version, and `protocol_version`
-   `0`; the server answers `auth_response`.
+   `0`; the server must answer `auth_response` within 30 s.
 2. Reconnects retry after 1 s, doubling up to `reconnect_max_delay`; a
-   successful connection resets the delay. Keepalives run in both directions.
+   successful connection resets the delay. Keepalives run in both directions;
+   each client keepalive is accompanied by a WebSocket ping, and the client
+   reconnects when no frame (including a pong) arrives for twice
+   `keepalive_interval`.
 3. On every connection-state change the service writes
    `remote-access[uplink-service]` synchronously and mirrors the legacy
    `internet[unu-cloud]` field; startup and shutdown write `disconnected`.
