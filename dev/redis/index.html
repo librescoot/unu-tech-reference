@@ -3733,7 +3733,8 @@ it considers adding a supply. See the
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>hgetall battery:0
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>hgetall battery:1
 </span></code></pre></div>
-<p>Note: When battery is not present (<code>"present": "false"</code>), all fields will show default values as shown in examples.</p>
+<p>Note: When battery is not present (<code>"present": "false"</code>), all fields will show default values as shown in examples.
+While a pack's tag reads all zero or reports 0 mV pack voltage, battery-service keeps the fields of the last frame read from that tag. Before any frame has been read from it, the pack shows <code>"present": "false"</code> with default values, and no fault is raised.</p>
 <table>
 <thead>
 <tr>
