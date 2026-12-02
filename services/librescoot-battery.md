@@ -454,6 +454,14 @@ The service monitors for battery faults using a debounced fault management syste
 13. `DsgOverCurrentProt` - Discharge overcurrent
 14. `ShortCircuitProt` - Short circuit detected
 
+Hardware faults follow the BMS `fault-code` bits. A BMS in `asleep` state reports
+no fault bits, so asleep frames neither raise nor clear hardware faults; bit
+changes are judged against the last frame read while awake. `PackVoltLowProt`
+(10) and `CellVoltLowProt` (11) latch: once raised, they clear only when an awake
+frame lacks the bit and the pack voltage is at least 1000 mV above its value when
+the fault was raised. Pack departure or a different serial number resets the
+latch.
+
 **Software Faults (detected by service):**
 
 - `BMSNotFollowingCmd` (32) - Battery not responding to commands (5s set debounce, 10s reset debounce)
