@@ -221,7 +221,13 @@ confirmed-OFF handovers and conservative qualification in known non-drive states
 The flag is fixed at startup and cannot disable the common safety guards.
 Active packs keep their heartbeats; a deferred ON never becomes OFF.
 Missing or stale data from power-tracked slots blocks new admission, not
-established supply heartbeats. An inactive-role reader that has never been
+established supply heartbeats. A slot whose tag reads all zero and which has
+neither reported ACTIVE nor been admitted ON since its tag arrived is not a
+possible live supply: the other pack is judged as a first supply under the usual
+vehicle-state, freshness and fault checks. An empty slot that reported ACTIVE or
+received ON in that tag session still blocks. Once its tag carries data again,
+the normal dual-pack rules apply. No paired round runs while an empty slot
+counts as possible power, or once the other pack runs next to it. An inactive-role reader that has never been
 eligible or reported ACTIVE only monitors a storage pack; its missing or zero
 status data does not block the eligible pack. Once eligible or observed reporting
 ACTIVE, even in an unconfirmed frame, a slot remains power-tracked for the service
@@ -421,6 +427,7 @@ The service implements multiple recovery mechanisms:
    - Detect when battery returns empty or all-zero data
    - Increment the zero-data counter; a good read resets it to 0
    - Any non-zero count raises the critical `BMSZeroData` fault, which makes the slot report as not present
+   - With the fault active there is no BMS state to compare, so the heartbeat cycle skips the state-correction retry (INSERTED_IN_SCOOTER) and reads the pack again at the next heartbeat
 
 5. **Heartbeat Timeout Recovery:**
    - Monitor battery state compliance
