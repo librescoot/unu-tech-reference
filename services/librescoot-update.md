@@ -230,6 +230,18 @@ The delta metadata identifies the patch algorithm; an unknown algorithm fails
 rather than being interpreted as xdelta. Both formats use the same base and
 reconstructed payload checksum checks and the same full-update fallback.
 
+#### Payload capabilities
+
+Each v2 OTA asset lists the capabilities it requires, and the updater installs
+it only if the running board has every one. `artifact.mender-v3` is always
+present. `payload.gzip`, `delta.xdelta3-v1` and `delta.hdiffpatch-v1` are present
+when `gzip`, `xdelta3` and `hpatchz` are on `PATH`. `payload.zstd` additionally
+needs the image to declare it: `/usr/share/librescoot/ota-supported-capabilities`
+must contain the line `payload.zstd`, and `zstd` must be on `PATH`. A board
+without the declaration ignores zstd full images and deltas whose base or target
+payload is zstd. Images built from meta-librescoot v1.11.0 on (stable: Librescoot
+1.4.4) ship the declaration.
+
 #### Free space for delta assembly
 
 Before unpacking the base, the applier compares the chain's peak disk use with
