@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.png">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -1442,6 +1442,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#payload-capabilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Payload capabilities
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#free-space-for-delta-assembly" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2017,6 +2028,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         HDiffPatch Nightly and Testing deltas
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#payload-capabilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Payload capabilities
       </span>
     </span>
   </a>
@@ -2769,6 +2791,16 @@ Stable and custom Nightly releases do not produce <code>.hdelta</code> assets.
 The delta metadata identifies the patch algorithm; an unknown algorithm fails
 rather than being interpreted as xdelta. Both formats use the same base and
 reconstructed payload checksum checks and the same full-update fallback.</p>
+<h4 id="payload-capabilities">Payload capabilities<a class="headerlink" href="#payload-capabilities" title="Permanent link">&para;</a></h4>
+<p>Each v2 OTA asset lists the capabilities it requires, and the updater installs
+it only if the running board has every one. <code>artifact.mender-v3</code> is always
+present. <code>payload.gzip</code>, <code>delta.xdelta3-v1</code> and <code>delta.hdiffpatch-v1</code> are present
+when <code>gzip</code>, <code>xdelta3</code> and <code>hpatchz</code> are on <code>PATH</code>. <code>payload.zstd</code> additionally
+needs the image to declare it: <code>/usr/share/librescoot/ota-supported-capabilities</code>
+must contain the line <code>payload.zstd</code>, and <code>zstd</code> must be on <code>PATH</code>. A board
+without the declaration ignores zstd full images and deltas whose base or target
+payload is zstd. Images built from meta-librescoot v1.11.0 on (stable: Librescoot
+1.4.4) ship the declaration.</p>
 <h4 id="free-space-for-delta-assembly">Free space for delta assembly<a class="headerlink" href="#free-space-for-delta-assembly" title="Permanent link">&para;</a></h4>
 <p>Before unpacking the base, the applier compares the chain's peak disk use with
 the free space under <code>/data/ota/tmp</code>. The peak is the largest of two decompressed
