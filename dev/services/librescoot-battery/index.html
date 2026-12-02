@@ -2933,6 +2933,13 @@ before vehicle use.</p>
 <li><code>DsgOverCurrentProt</code> - Discharge overcurrent</li>
 <li><code>ShortCircuitProt</code> - Short circuit detected</li>
 </ol>
+<p>Hardware faults follow the BMS <code>fault-code</code> bits. A BMS in <code>asleep</code> state reports
+no fault bits, so asleep frames neither raise nor clear hardware faults; bit
+changes are judged against the last frame read while awake. <code>PackVoltLowProt</code>
+(10) and <code>CellVoltLowProt</code> (11) latch: once raised, they clear only when an awake
+frame lacks the bit and the pack voltage is at least 1000 mV above its value when
+the fault was raised. Pack departure or a different serial number resets the
+latch.</p>
 <p><strong>Software Faults (detected by service):</strong></p>
 <ul>
 <li><code>BMSNotFollowingCmd</code> (32) - Battery not responding to commands (5s set debounce, 10s reset debounce)</li>
