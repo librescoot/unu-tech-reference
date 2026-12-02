@@ -114,7 +114,7 @@ hgetall battery:1
 ```
 
 Note: When battery is not present (`"present": "false"`), all fields will show default values as shown in examples.
-While a pack's tag reads all zero, battery-service keeps the fields of the last frame read from that tag. Before any frame has been read from it, the pack shows `"present": "false"` with default values, and no fault is raised.
+While a pack's tag reads all zero or reports 0 mV pack voltage, battery-service keeps the fields of the last frame read from that tag. Before any frame has been read from it, the pack shows `"present": "false"` with default values, and no fault is raised.
 
 | Field | Type | Description | Example |
 |-------|------|-------------|----------|

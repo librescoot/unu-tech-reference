@@ -429,7 +429,7 @@ The service implements multiple recovery mechanisms:
    - `StateTagAbsent` ignores restart and departure events, so they neither start a second poller nor push the watchdog back; `StateCheckPresence` ignores restarts and does not repeat its INSERTED_IN_SCOOTER command; `StateTagPresent` ignores late tag-arrival events
 
 4. **Zero Data Recovery:**
-   - Detect when battery returns empty or all-zero data
+   - Detect when battery returns empty or all-zero data, or a frame with 0 mV pack voltage (left by a BMS that has not written the tag yet)
    - Increment the zero-data counter; a good read resets it to 0
    - An empty read is no data for that read, not a fault: no fault is raised or cleared, and a latched undervoltage fault stays
    - The last frame read from the current tag stays published; with none yet, the slot is published not present with state `unknown` and zero measurements, while the reader keeps polling the pack
