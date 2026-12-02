@@ -458,7 +458,7 @@ Hardware faults follow the BMS `fault-code` bits. A BMS in `asleep` state report
 no fault bits, so asleep frames neither raise nor clear hardware faults; bit
 changes are judged against the last frame read while awake. `PackVoltLowProt`
 (10) and `CellVoltLowProt` (11) latch: once raised, they clear only when an awake
-frame lacks the bit and the pack voltage is at least 1000 mV above its value when
+frame lacks the bit and the pack voltage is at least 250 mV above its value when
 the fault was raised. Pack departure or a different serial number resets the
 latch.
 
