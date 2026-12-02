@@ -227,7 +227,11 @@ possible live supply: the other pack is judged as a first supply under the usual
 vehicle-state, freshness and fault checks. An empty slot that reported ACTIVE or
 received ON in that tag session still blocks. Once its tag carries data again,
 the normal dual-pack rules apply. No paired round runs while an empty slot
-counts as possible power, or once the other pack runs next to it. An inactive-role reader that has never been
+counts as possible power, or once the other pack runs next to it. A resting
+known-bad pack next to a supply (see Polling Intervals) never asks for a paired round, neither
+after an invalidated reading such as a frame with the sensor 0/1 temperature
+artifact nor for requalification after a seatbox or tag event; drive-start
+demand still prompts reads, and the ON gate is unchanged. An inactive-role reader that has never been
 eligible or reported ACTIVE only monitors a storage pack; its missing or zero
 status data does not block the eligible pack. Once eligible or observed reporting
 ACTIVE, even in an unconfirmed frame, a slot remains power-tracked for the service
@@ -312,6 +316,7 @@ before vehicle use.
 
 - **Active-role reader:** 40 seconds between status updates (configurable via `--heartbeat-timeout`)
 - **Inactive-role reader:** 30 minutes between status updates (configurable via `--off-update-time`)
+- **Resting known-bad pack (active role):** the inactive-role interval. A pack rests only while the other pack supplies (reported ACTIVE or holding an ON reservation); a sole known-bad pack keeps the active interval and its admission rounds, so it is admitted as soon as its fault clears. A pack rests when it cannot be supplying power (last frame not `active`, no ON or OFF outstanding; for an empty tag also no `active` report or ON since the tag arrived) and is known bad: a latched undervoltage fault (10 or 11), a last complete frame admission refuses as empty or faulted (any BMS fault bit, or low-SOC flag with zero charge), or an empty tag (fault 33). Its slow cycles still send `SEATBOX_CLOSED`; admission defers ON, so the BMS can sleep. With or without a supplying peer, a known-bad pack reading idle or asleep with no power command outstanding is not expected to be `active`, so the cycle skips the state-correction retry (INSERTED_IN_SCOOTER), also before a frame change has confirmed its tag. The interval is chosen at cycle start and re-timed from that start when the cycle's status read changes the classification, so the first known-bad read moves the next heartbeat out and a recovery read (latch release, fault cleared, data on an empty tag) restores the active interval. When the supply stops, the next admission round restarts the pack's heartbeat at the active interval. Seatbox events and tag changes still start a cycle immediately.
 - **Tag discovery (seatbox open):** 100ms polling interval for fast detection
 - **Tag discovery (seatbox closed):** 2500ms polling interval for power efficiency
 
@@ -427,7 +432,7 @@ The service implements multiple recovery mechanisms:
    - Detect when battery returns empty or all-zero data
    - Increment the zero-data counter; a good read resets it to 0
    - Any non-zero count raises the critical `BMSZeroData` fault, which makes the slot report as not present
-   - With the fault active there is no BMS state to compare, so the heartbeat cycle skips the state-correction retry (INSERTED_IN_SCOOTER) and reads the pack again at the next heartbeat
+   - With the fault active there is no BMS state to compare, so the heartbeat cycle skips the state-correction retry (INSERTED_IN_SCOOTER) and reads the pack again at the next heartbeat; while the other pack supplies, a pack that has not been powered in this tag session rests at the inactive-role interval
 
 5. **Heartbeat Timeout Recovery:**
    - Monitor battery state compliance
