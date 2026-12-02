@@ -316,7 +316,7 @@ before vehicle use.
 
 - **Active-role reader:** 40 seconds between status updates (configurable via `--heartbeat-timeout`)
 - **Inactive-role reader:** 30 minutes between status updates (configurable via `--off-update-time`)
-- **Resting known-bad pack (active role):** the inactive-role interval. A pack rests only while the other pack supplies (reported ACTIVE or holding an ON reservation); a sole known-bad pack keeps the active interval and its admission rounds, so it is admitted as soon as its fault clears. A pack rests when it cannot be supplying power (last frame not `active`, no ON or OFF outstanding; for an empty tag also no `active` report or ON since the tag arrived) and is known bad: a latched undervoltage fault (10 or 11), a last complete frame admission refuses as empty or faulted (any BMS fault bit, or low-SOC flag with zero charge), or an empty tag (fault 33). Its slow cycles still send `SEATBOX_CLOSED`; admission defers ON, so the BMS can sleep. With or without a supplying peer, a known-bad pack reading idle or asleep with no power command outstanding is not expected to be `active`, so the cycle skips the state-correction retry (INSERTED_IN_SCOOTER), also before a frame change has confirmed its tag. The interval is chosen at cycle start and re-timed from that start when the cycle's status read changes the classification, so the first known-bad read moves the next heartbeat out and a recovery read (latch release, fault cleared, data on an empty tag) restores the active interval. When the supply stops, the next admission round restarts the pack's heartbeat at the active interval. Seatbox events and tag changes still start a cycle immediately.
+- **Resting known-bad pack (active role):** the inactive-role interval. A pack rests only while the other pack supplies (reported ACTIVE or holding an ON reservation); a sole known-bad pack keeps the active interval and its admission rounds, so it is admitted as soon as its fault clears. A pack rests when it cannot be supplying power (last frame not `active`, no ON or OFF outstanding; for an empty tag also no `active` report or ON since the tag arrived) and is known bad: a latched undervoltage fault (10 or 11), a last complete frame admission refuses as empty or faulted (any BMS fault bit, or low-SOC flag with zero charge), or an empty tag (status blocks read all zero). Its slow cycles still send `SEATBOX_CLOSED`; admission defers ON, so the BMS can sleep. With or without a supplying peer, a known-bad pack reading idle or asleep with no power command outstanding is not expected to be `active`, so the cycle skips the state-correction retry (INSERTED_IN_SCOOTER), also before a frame change has confirmed its tag. The interval is chosen at cycle start and re-timed from that start when the cycle's status read changes the classification, so the first known-bad read moves the next heartbeat out and a recovery read (latch release, fault cleared, data on an empty tag) restores the active interval. When the supply stops, the next admission round restarts the pack's heartbeat at the active interval. Seatbox events and tag changes still start a cycle immediately.
 - **Tag discovery (seatbox open):** 100ms polling interval for fast detection
 - **Tag discovery (seatbox closed):** 2500ms polling interval for power efficiency
 
@@ -431,8 +431,9 @@ The service implements multiple recovery mechanisms:
 4. **Zero Data Recovery:**
    - Detect when battery returns empty or all-zero data
    - Increment the zero-data counter; a good read resets it to 0
-   - Any non-zero count raises the critical `BMSZeroData` fault, which makes the slot report as not present
-   - With the fault active there is no BMS state to compare, so the heartbeat cycle skips the state-correction retry (INSERTED_IN_SCOOTER) and reads the pack again at the next heartbeat; while the other pack supplies, a pack that has not been powered in this tag session rests at the inactive-role interval
+   - An empty read is no data for that read, not a fault: no fault is raised or cleared, and a latched undervoltage fault stays
+   - The last frame read from the current tag stays published; with none yet, the slot is published not present with state `unknown` and zero measurements, while the reader keeps polling the pack
+   - With no BMS state to compare, the heartbeat cycle skips the state-correction retry (INSERTED_IN_SCOOTER) and reads the pack again at the next heartbeat; while the other pack supplies, a pack that has not been powered in this tag session rests at the inactive-role interval
 
 5. **Heartbeat Timeout Recovery:**
    - Monitor battery state compliance
@@ -477,7 +478,6 @@ latch.
 **Software Faults (detected by service):**
 
 - `BMSNotFollowingCmd` (32) - Battery not responding to commands (5s set debounce, 10s reset debounce)
-- `BMSZeroData` (33) - Battery data unavailable (critical, immediate)
 - `BMSCommsError` (34) - Battery communication failed (critical, 5s set debounce, 10s reset debounce)
 - `NFCReaderError` (35) - NFC reader malfunction (critical, 30s set debounce)
 
