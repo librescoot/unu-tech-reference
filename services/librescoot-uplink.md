@@ -124,7 +124,7 @@ and a `success`/`failed` status. Redis-side mappings:
 |---|---|
 | `unlock`, `lock`, `lock_hibernate`, `force_lock` | `scooter:state`: `unlock`, `lock`, `lock-hibernate`, `force-lock` |
 | `open_seatbox` | `scooter:seatbox`: `open` |
-| `honk` | `scooter:horn`: `on`, then `off` after `duration` ms (1 to 10000) |
+| `honk` | `scooter:horn`: `on`, then `off` after `duration` ms (configured default when omitted) |
 | `blinker_left/right/both/off` | `scooter:blinker` |
 | `dashboard_on/off`, `engine_on/off`, `handlebar_lock/unlock` | `scooter:hardware` |
 | `reboot`, `hibernate`, `hibernate_manual` | `scooter:power` |

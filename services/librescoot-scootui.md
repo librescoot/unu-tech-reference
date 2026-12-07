@@ -344,10 +344,12 @@ Fallback (OTP fuses): `/sys/fsl_otp/HW_OCOTP_CFG0` + `HW_OCOTP_CFG1`
 
 ### Boot Animation
 
-On Linux startup:
+The player runs as `boot-animation.service`; ScootUI signals only processes named `boot-animation` in that unit's cgroup (`/sys/fs/cgroup/system.slice/boot-animation.service/cgroup.procs`).
 
-1. Fades in framebuffer overlay: `imx-overlay-alpha fade 0 255 1000` (skipped on kernel 6.6 imx-drm)
-2. Stops boot animation: `systemctl stop boot-animation.service`
+1. At process start, `SIGUSR1` cues the player to leave its opening hold, so the finale overlaps the rest of UI startup.
+2. Once the dashboard is ready, `SIGUSR2` asks the player to finish at its next exit point. ScootUI waits up to 1.5 s for it to exit, leaving its last frame on screen.
+3. With the `eglfs_fbdev` overlay, it crossfades the dashboard in over 250 ms via `imx-overlay-alpha`; if the overlay cannot be revealed, ScootUI exits so it is restarted.
+4. `systemctl stop boot-animation.service` cleans up whatever is left.
 
 ### Shutdown
 
