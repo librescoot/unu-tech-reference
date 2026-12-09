@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.png">
-      <meta name="generator" content="zensical-0.1.5">
+      <meta name="generator" content="zensical-0.1.6">
     
     
       
@@ -38,7 +38,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.66234c7e.min.css">
       
         
           
@@ -65,7 +65,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
@@ -3071,10 +3071,12 @@ Update Mode. See <a href="../librescoot-update/">update-service</a> for the prev
 <p>Primary: <code>/sys/devices/soc0/serial_number</code></p>
 <p>Fallback (OTP fuses): <code>/sys/fsl_otp/HW_OCOTP_CFG0</code> + <code>HW_OCOTP_CFG1</code></p>
 <h3 id="boot-animation">Boot Animation<a class="headerlink" href="#boot-animation" title="Permanent link">&para;</a></h3>
-<p>On Linux startup:</p>
+<p>The player runs as <code>boot-animation.service</code>; ScootUI signals only processes named <code>boot-animation</code> in that unit's cgroup (<code>/sys/fs/cgroup/system.slice/boot-animation.service/cgroup.procs</code>).</p>
 <ol>
-<li>Fades in framebuffer overlay: <code>imx-overlay-alpha fade 0 255 1000</code> (skipped on kernel 6.6 imx-drm)</li>
-<li>Stops boot animation: <code>systemctl stop boot-animation.service</code></li>
+<li>At process start, <code>SIGUSR1</code> cues the player to leave its opening hold, so the finale overlaps the rest of UI startup.</li>
+<li>Once the dashboard is ready, <code>SIGUSR2</code> asks the player to finish at its next exit point. ScootUI waits up to 1.5 s for it to exit, leaving its last frame on screen.</li>
+<li>With the <code>eglfs_fbdev</code> overlay, it crossfades the dashboard in over 250 ms via <code>imx-overlay-alpha</code>; if the overlay cannot be revealed, ScootUI exits so it is restarted.</li>
+<li><code>systemctl stop boot-animation.service</code> cleans up whatever is left.</li>
 </ol>
 <h3 id="shutdown">Shutdown<a class="headerlink" href="#shutdown" title="Permanent link">&para;</a></h3>
 <p>On SIGTERM or <code>vehicle state</code> → <code>shutting-down</code>: <code>ShutdownStore::forceBlackout()</code> blacks out the display.</p>
@@ -3270,7 +3272,7 @@ and <a href="https://github.com/librescoot/scootui-qt/blob/1e4b3a150d965ad435541
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.copy","content.code.select","content.tooltips","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.path","navigation.sections","navigation.top","navigation.tracking","search.highlight","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
     
     
-      <script src="../../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
       
       
     
